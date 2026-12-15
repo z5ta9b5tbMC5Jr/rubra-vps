@@ -1,0 +1,46 @@
+# Rubra VPS: builds the Windows installer for the CI and release workflows.
+#
+# @author Bypass-dev
+# @copyright 2026 Bypass-dev
+# @license MIT
+
+name: Installer
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+      - run: bundle install
+      - run: npm ci
+      - run: npm run release:win
+      - name: Test with the bundled Ruby
+        shell: bash
+        run: RUBRA_TEST_RUBY="$(pwd -W)/release/win-unpacked/resources/ruby-runtime/bin/ruby.exe" npm test
+      - name: Write checksums
+        shell: bash
+        working-directory: release
+        run: sha256sum Rubra-VPS-Setup-*.exe > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-installer
+          path: |
+            release/Rubra-VPS-Setup-*.exe
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7

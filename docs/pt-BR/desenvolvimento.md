@@ -1,0 +1,91 @@
+# Desenvolvimento
+
+[English](../en/development.md) · [Voltar ao início](../../README.md)
+
+## Executar pelo código-fonte
+
+Requisitos: Node.js 22.12 ou mais recente, Ruby 3.2 ou mais recente com Bundler e um compilador C. No Windows, instale o RubyInstaller **com Devkit**.
+
+```sh
+bundle install
+npm ci
+npm start
+```
+
+Nesse modo, o registro nos assistentes só acontece quando você clica em **Verificar todos**, e a configuração aponta para a pasta do projeto.
+
+A distribuição oficial é só para Windows. Os testes do backend também rodam no Linux. O macOS não é testado.
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+  UI["Interface React"] -- IPC --> Main["Electron"]
+  Main -- "JSON pela entrada padrão" --> Ruby["Backend Ruby"]
+  AI["Codex / Claude"] -- MCP --> Ruby
+  Ruby --> DB[("SQLite cifrado")]
+  Ruby -- SSH --> VPS["VPS"]
+```
+
+Cada ação da interface inicia um processo Ruby curto. Cada assistente inicia o próprio processo MCP, que lê as permissões do banco a cada chamada.
+
+| Caminho | Responsabilidade |
+|---|---|
+| `src/` | Interface, abertura e estilos |
+| `electron/main.cjs`, `preload.cjs` | Janela, IPC e chamada do backend |
+| `electron/integrations.cjs` | Registro MCP nos assistentes |
+| `ruby/backend.rb` | Linha de comando e servidor MCP |
+| `ruby/machines.rb` | Cadastros e migração da versão 0.1 |
+| `ruby/remote.rb` | Chaves, conexão, comandos e envios |
+| `ruby/vault.rb` | Cifra dos dados |
+| `ruby/stage_runtime.rb` | Ruby incluído no instalador |
+
+Regras a preservar:
+
+- segredos não voltam para a interface, não entram em argumentos de processo e não aparecem em respostas MCP;
+- a senha salva e a identidade memorizada nunca são usadas em outro endereço;
+- configurações de assistentes que divergem não são sobrescritas.
+
+## Testes
+
+```sh
+npm test
+```
+
+Os testes iniciam um servidor SSH descartável em `127.0.0.1` e exercitam o backend real, com dados temporários. No Windows, usam o `sh` do Git ou do Devkit. Se ele não for encontrado, defina `RUBRA_TEST_SH`. Para testar outro Ruby, defina `RUBRA_TEST_RUBY`.
+
+## Gerar o instalador
+
+No Windows x64:
+
+```powershell
+npm run release:win
+```
+
+O arquivo aparece em `release/`.
+
+## Integração contínua e releases
+
+| Workflow | Quando roda | O que faz |
+|---|---|---|
+| `ci.yml` | Push na `main` e pull requests | Testa no Windows e no Linux e gera o instalador |
+| `installer.yml` | Chamado pelos outros ou manualmente | Gera o instalador e o testa com o Ruby incluído |
+| `release.yml` | Tag `v*` | Gera, atesta a origem e publica a release |
+
+Para publicar uma versão:
+
+1. Rode `npm version <versão> --no-git-tag-version` e atualize a versão em `serverInfo`, no `ruby/backend.rb`.
+2. Adicione a seção `## [<versão>]` ao `CHANGELOG.md`. Ela vira o texto da release.
+3. Envie o commit para a `main` e espere o CI passar.
+4. Crie e envie a tag:
+
+```sh
+git tag v<versão>
+git push origin v<versão>
+```
+
+A publicação para se a tag, o `package.json` e o changelog não combinarem.
+
+---
+
+Rubra VPS, por Bypass-dev. Licença MIT.

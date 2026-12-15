@@ -1,0 +1,78 @@
+# MCP tools
+
+[Português](../pt-BR/ferramentas-mcp.md) · [Back to start](../../README.en.md)
+
+The `rubra-vps` server uses standard input and output. The assistant starts it when needed, even if the Rubra window is closed.
+
+| Tool | Minimum permission | Changes the VPS |
+|---|---|---|
+| `listar_vps` (list) | Queries | No |
+| `consultar_vps` (query) | Queries | No |
+| `executar_comando` (run command) | Full | Yes |
+| `enviar_arquivos` (upload files) | Full | Yes |
+
+## `listar_vps`
+
+No parameters. Returns the `id`, `name`, `usuario` (user) and `acesso` (access: `read` or `full`) of the authorized machines. The address is not included.
+
+## `consultar_vps`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | ID returned by `listar_vps` |
+| `consulta` | string | `availability`, `disk` or `resources` |
+
+`resources` returns load, uptime, CPUs, memory, swap and disk. It requires Linux with `/proc`. Memory and disk are given in KiB.
+
+## `executar_comando`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | Machine ID |
+| `comando` | string | Shell command |
+| `sudo` | boolean | Runs as root. Default: `false` |
+| `tempo_limite` | integer | Time limit, 1 to 600 seconds. Default: 50 |
+
+Returns `exit_code`, `stdout` and `stderr`.
+
+- Each call opens a new session without an interactive terminal. A `cd` does not carry over to the next call.
+- Each output keeps its first 8 KiB and last 24 KiB. The text shows where something was omitted.
+- When the time limit is reached, the response contains `timed_out`, and the command **may keep running** on the VPS. Use `nohup` or `systemd` for long tasks.
+- With `sudo`, Rubra uses the saved password. Without one, it works only if the user has passwordless `sudo`.
+
+## `enviar_arquivos`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | Machine ID |
+| `origem` | string | Absolute local path of a file or folder |
+| `destino` | string | Absolute path on the VPS |
+| `ignorar` | array | Patterns to skip in folders. Default: `node_modules` and `.git` |
+| `tempo_limite` | integer | Time limit, 1 to 600 seconds. Default: 300 |
+
+- For a folder, its **contents** go into `destino`, which is created if missing. The VPS needs `tar`.
+- Files with the same name are overwritten. Other files are not deleted.
+- Setting `ignorar` replaces the default patterns.
+- Files such as `.env` **are uploaded** unless listed in `ignorar`.
+- The limit is 1 GiB per upload, measured after compression for folders.
+
+## Manual registration
+
+The app registers itself. For another MCP client, use the command below, adjusting the installation folder and the user:
+
+```json
+{
+  "mcpServers": {
+    "rubra-vps": {
+      "command": "<installation>\\resources\\ruby-runtime\\bin\\ruby.exe",
+      "args": ["<installation>\\resources\\rubra-backend\\backend.rb", "mcp", "<application data>"]
+    }
+  }
+}
+```
+
+`<application data>` is the folder that contains `profiles.sqlite3`, inside `%APPDATA%`.
+
+---
+
+Rubra VPS, by Bypass-dev. MIT License.

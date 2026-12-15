@@ -1,0 +1,49 @@
+# Security
+
+[Português](../pt-BR/seguranca.md) · [Back to start](../../README.en.md)
+
+To report a vulnerability, follow [SECURITY.md](../../SECURITY.md).
+
+## What is stored
+
+The name, address, port, user, password, private key, server identity and permission are encrypted in `profiles.sqlite3`, in the application data folder.
+
+- **Windows:** uses DPAPI. The database opens only in the Windows account that created it.
+- **macOS and Linux, from source:** uses AES-256-GCM. The key is stored in `master.key`, in the same folder and readable only by its owner. Anyone who copies the whole folder can open the data.
+
+The interface and the MCP tools never get the saved password or key back. The app has no telemetry. Whatever the assistant queries goes to its AI provider, like any conversation.
+
+## What encryption does not prevent
+
+A program running in your account can ask the system to open the same data. That includes an assistant with unrestricted access to your local terminal. Rubra's permissions limit the use **of the MCP tools**. They do not isolate the computer.
+
+## Full access
+
+An assistant with full access has the same power as the registered user on the VPS, and with `sudo` it may have root's. Text that it reads, such as logs, pages and files, may contain malicious instructions. Recommendations:
+
+- keep backups outside the VPS;
+- leave tool confirmation enabled in the assistant;
+- use **Consultas** (Queries) day to day and grant **Total** (Full) when needed;
+- register a dedicated user with only the permissions it needs.
+
+## Server identity
+
+On the first connection, Rubra trusts the identity presented by the server, before sending the password, and remembers it. Someone intercepting that particular connection could receive the password. On an untrusted network, wait before adding the machine.
+
+Afterwards, compare the identity shown under **Editar máquina** (Edit machine) with the one in your provider's console. On the VPS, you can list it with:
+
+```sh
+for key in /etc/ssh/ssh_host_*_key.pub; do ssh-keygen -lf "$key"; done
+```
+
+If the identity changes, Rubra blocks the connection.
+
+## What changes on the VPS
+
+Rubra adds one line to `~/.ssh/authorized_keys` and adjusts the permissions of the `.ssh` folder. It does not change `sshd_config`, disable password login or install programs.
+
+The `sudo` password travels through the standard input of the encrypted connection and does not appear in the process list.
+
+---
+
+Rubra VPS, by Bypass-dev. MIT License.

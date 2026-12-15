@@ -1,0 +1,23 @@
+# Rubra VPS: monthly dependency updates.
+#
+# @author Bypass-dev
+# @copyright 2026 Bypass-dev
+# @license MIT
+
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      npm: { patterns: ['*'] }
+  - package-ecosystem: bundler
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      gems: { patterns: ['*'] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ['*'] }

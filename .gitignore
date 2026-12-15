@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.release/
+release/
+vendor/
+.bundle/
+*.log
+*.sqlite3
+master.key

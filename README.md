@@ -1,0 +1,61 @@
+<div align="center">
+
+<img src="public/rubra-icon.png" width="112" alt="">
+
+# Rubra VPS
+
+**Sua VPS conectada ao Codex e ao Claude. Você informa IP, usuário e senha, e o Rubra faz o resto.**
+
+[![CI](https://github.com/z5ta9b5tbMC5Jr/rubra-vps/actions/workflows/ci.yml/badge.svg)](https://github.com/z5ta9b5tbMC5Jr/rubra-vps/actions/workflows/ci.yml)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-a30d31)](LICENSE)
+
+**Português** · [English](README.en.md)
+
+</div>
+
+![Tela de máquinas com carga, memória, disco e permissão da IA em cada VPS](docs/images/machines.png)
+
+O Rubra VPS é um aplicativo desktop para quem programa com IA e precisa que o assistente acesse um servidor. Ele configura a chave SSH, guarda as credenciais cifradas no seu computador e oferece a VPS aos assistentes por [MCP](https://modelcontextprotocol.io). Com isso, você pode pedir:
+
+> Faça o deploy deste projeto na minha VPS de produção.
+
+## Recursos
+
+- **SSH automático:** o Rubra entra uma vez com a senha, instala uma chave exclusiva na VPS e testa o acesso.
+- **Permissão por máquina:** sem acesso, só consultas ou acesso total, alterável a qualquer momento.
+- **Credenciais protegidas:** os dados ficam cifrados no seu computador, e as ferramentas MCP nunca devolvem a senha ou a chave.
+- **Métricas:** carga, memória, disco e tempo no ar de cada VPS.
+- **Registro automático:** o app encontra Codex, Claude Code e Claude Desktop e se registra neles.
+
+## Instalação
+
+Requer Windows 10 ou 11 de 64 bits.
+
+1. Baixe `Rubra-VPS-Setup-<versão>-x64.exe` em [Releases](https://github.com/z5ta9b5tbMC5Jr/rubra-vps/releases).
+2. Execute o instalador. Ele ainda não tem assinatura digital, então o SmartScreen pode exibir um aviso. Veja como [conferir o arquivo](docs/pt-BR/solucao-de-problemas.md#o-windows-alerta-sobre-o-instalador).
+3. Abra o Rubra, clique em **Adicionar VPS** e informe os dados que o provedor enviou.
+4. Feche e abra o Codex ou o Claude e faça o pedido usando o nome da máquina.
+
+## Antes de liberar o acesso total
+
+Com **acesso total**, o assistente pode executar qualquer comando do usuário cadastrado, inclusive apagar dados. Mantenha backups, revise as chamadas no assistente e prefira um usuário dedicado. Leia [Segurança](docs/pt-BR/seguranca.md).
+
+## Documentação
+
+| Guia | Conteúdo |
+|---|---|
+| [Como usar](docs/pt-BR/como-usar.md) | Cadastro, permissões, métricas e remoção |
+| [Ferramentas MCP](docs/pt-BR/ferramentas-mcp.md) | O que os assistentes podem chamar e com quais parâmetros |
+| [Segurança](docs/pt-BR/seguranca.md) | O que é cifrado, o que é confiado e os limites |
+| [Solução de problemas](docs/pt-BR/solucao-de-problemas.md) | Mensagens de erro e como resolver |
+| [Desenvolvimento](docs/pt-BR/desenvolvimento.md) | Arquitetura, testes, instalador e releases |
+
+Para contribuir, leia o [CONTRIBUTING.md](CONTRIBUTING.md). As mudanças de cada versão estão no [CHANGELOG.md](CHANGELOG.md).
+
+## Autor e licença
+
+Criado por **Bypass-dev** ([@z5ta9b5tbMC5Jr](https://github.com/z5ta9b5tbMC5Jr)).
+
+Distribuído sob a [licença MIT](LICENSE): você pode usar, modificar e redistribuir, inclusive comercialmente, mantendo o aviso de direitos autorais. O software é fornecido sem garantias. Os componentes de terceiros mantêm as próprias licenças, incluídas no instalador.
+
+Projeto independente, sem vínculo com a OpenAI ou a Anthropic.

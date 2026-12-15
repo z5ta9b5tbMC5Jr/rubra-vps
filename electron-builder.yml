@@ -1,0 +1,50 @@
+# Rubra VPS: Windows installer configuration.
+#
+# @author Bypass-dev
+# @copyright 2026 Bypass-dev
+# @license MIT
+
+appId: org.rubravps.desktop
+productName: Rubra VPS
+copyright: Copyright © 2026 Bypass-dev
+# The workflow publishes releases; the builder only creates files.
+publish: null
+directories:
+  output: release
+files:
+  - dist/**
+  - electron/**
+  - LICENSE
+extraFiles:
+  - from: LICENSE
+    to: LICENSE.rubra.txt
+  - from: dist/THIRD_PARTY_LICENSES.txt
+    to: THIRD_PARTY_LICENSES.txt
+extraResources:
+  - from: .release/ruby-runtime
+    to: ruby-runtime
+  - from: ruby
+    to: rubra-backend
+    filter:
+      - '**/*.rb'
+      - '!stage_runtime.rb'
+win:
+  icon: build/rubra.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+nsis:
+  artifactName: Rubra-VPS-Setup-${version}-${arch}.${ext}
+  include: build/installer.nsh
+  installerIcon: build/rubra.ico
+  uninstallerIcon: build/rubra.ico
+  installerHeader: build/rubra-header.bmp
+  installerSidebar: build/rubra-sidebar.bmp
+  installerLanguages:
+    - pt_BR
+    - en_US
+  perMachine: false
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  runAfterFinish: true

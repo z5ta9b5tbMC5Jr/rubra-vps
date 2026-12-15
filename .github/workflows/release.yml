@@ -1,0 +1,55 @@
+# Rubra VPS: publishes a release when a version tag such as v0.3.0 is pushed.
+#
+# @author Bypass-dev
+# @copyright 2026 Bypass-dev
+# @license MIT
+
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare the tag with package.json and CHANGELOG.md
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          test "$GITHUB_REF_NAME" = "v$version" || { echo "::error::Tag $GITHUB_REF_NAME does not match version $version"; exit 1; }
+          grep -qF "## [$version]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $version"; exit 1; }
+
+  installer:
+    needs: check
+    uses: ./.github/workflows/installer.yml
+
+  publish:
+    needs: installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-installer
+          path: files
+      - run: sha256sum --check SHA256SUMS.txt
+        working-directory: files
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: files/*.exe
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v heading="## [$version]" 'index($0, "## [") == 1 { found = index($0, heading) == 1; next } found' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --title "Rubra VPS $version" --notes-file notes.md

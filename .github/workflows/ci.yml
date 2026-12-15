@@ -1,0 +1,47 @@
+# Rubra VPS: tests and build on every change.
+#
+# @author Bypass-dev
+# @copyright 2026 Bypass-dev
+# @license MIT
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '4.0'
+      - run: bundle install
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+
+  installer:
+    name: Windows installer
+    needs: test
+    uses: ./.github/workflows/installer.yml
