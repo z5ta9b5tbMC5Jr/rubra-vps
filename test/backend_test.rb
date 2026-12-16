@@ -11,6 +11,7 @@ require 'minitest/autorun'
 require 'open3'
 require 'rbconfig'
 require 'sqlite3'
+require 'timeout'
 require 'tmpdir'
 
 class BackendTest < Minitest::Test
@@ -64,6 +65,15 @@ class BackendTest < Minitest::Test
     JSON.parse(output)
   end
 
+  # First line printed by the live metrics process.
+  def watch
+    process = IO.popen([RUBY, BACKEND, 'watch', @data], 'r+')
+    Timeout.timeout(30) { JSON.parse(process.gets) }
+  ensure
+    process.close_write
+    Timeout.timeout(5) { Process.wait(process.pid) }
+  end
+
   def mcp(name, arguments = {})
     request = JSON.generate(jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: name, arguments: arguments })
     output, errors, = Open3.capture3(RUBY, BACKEND, 'mcp', @data, stdin_data: "#{request}\n")
@@ -96,7 +106,7 @@ class BackendTest < Minitest::Test
     assert_match(/\ASHA256:/, saved['fingerprint'])
     refute saved.key?('password')
     refute saved.key?('private_key')
-    assert call('probe', saved['id'])['value']['reachable']
+    assert_equal [saved['id'], true], watch.then { |line| [line['id'], line.dig('data', 'reachable')] }
     lines = File.readlines(authorized_keys, chomp: true)
     assert_equal 2, lines.length
     assert lines.first.end_with?('outra')
@@ -123,12 +133,29 @@ class BackendTest < Minitest::Test
     assert_match(/não respondeu|recusou a conexão/, call('save', machine)['error'])
   end
 
+  def test_live_metrics
+    { 'head' => '[ "$3" = /proc/stat ] || exec /usr/bin/head "$@"; n=$(($(/usr/bin/cat "$HOME/n" 2>/dev/null || echo 0) + 1)); echo $n > "$HOME/n"; ' \
+                'echo "cpu $((n * 25)) 0 0 $((n * 75)) 0 0 0 0 0 0"',
+      'cat' => 'case "$*" in *loadavg*) echo "0.50 0.40 0.30 1/99 9"; echo "3600.5 10.0";; *) exec /usr/bin/cat "$@";; esac',
+      'grep' => 'case "$*" in *MemTotal*) echo "MemTotal: 4000 kB"; echo "MemAvailable: 1000 kB";; *processor*) echo 2;; ' \
+                '*) exec /usr/bin/grep "$@";; esac',
+      'df' => 'echo "/dev/sda1 100 40 60 40% /"' }.each do |name, body|
+      File.binwrite(File.join(@bin, name), "#!/bin/sh\n#{body}\n")
+      File.chmod(0o755, File.join(@bin, name))
+    end
+    save
+    data = watch['data']
+    assert_equal [0.25, 2, 3600], data.values_at('cpuUsage', 'cpus', 'uptimeSeconds')
+    assert_equal({ 'total' => 4000, 'available' => 1000 }, data['memoryKiB'])
+    assert_equal 60, data['disk']['availableKiB']
+  end
+
   def test_changed_server_identity_is_refused
     saved = save
     port = @port
     stop_server
     start_server(port)
-    assert_match(/identidade desta VPS mudou/, call('probe', saved['id'])['error'])
+    assert_match(/identidade desta VPS mudou/, watch['error'])
     assert_match(/identidade desta VPS mudou/, call('save', machine(id: saved['id']))['error'])
   end
 
@@ -207,7 +234,6 @@ class BackendTest < Minitest::Test
     migrated = call('list')['value'].first
     assert_equal ['Antiga', 'read', false], migrated.values_at('name', 'access', 'configured')
     assert_empty mcp('listar_vps')
-    assert_match(/ainda não foi configurada/, call('probe', 'abc-12345')['error'])
     blocked = save(id: 'abc-12345', name: 'Antiga', access: 'none', password: '')
     refute blocked['configured']
     assert save(id: 'abc-12345', name: 'Antiga')['configured']

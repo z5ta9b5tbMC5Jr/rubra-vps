@@ -13,7 +13,7 @@
 
 </div>
 
-![Machines screen with load, memory, disk and AI permission for each VPS](docs/images/machines.png)
+![Machines screen with CPU, memory, disk and AI permission for each VPS](docs/images/machines.png)
 
 Rubra VPS is a desktop app for people who code with AI and need the assistant to reach a server. It sets up the SSH key, keeps the credentials encrypted on your computer and offers the VPS to the assistants over [MCP](https://modelcontextprotocol.io). You can then ask:
 
@@ -26,7 +26,7 @@ The interface is currently in Brazilian Portuguese. This documentation gives the
 - **Automatic SSH:** Rubra signs in once with the password, installs a dedicated key on the VPS and tests the access.
 - **Per-machine permission:** no access, queries only or full access, changeable at any time.
 - **Protected credentials:** data is encrypted on your computer, and the MCP tools never return the password or the key.
-- **Metrics:** load, memory, disk and uptime for each VPS.
+- **Live metrics:** CPU, memory, disk and uptime for each VPS.
 - **Automatic registration:** the app finds Codex, Claude Code and Claude Desktop and registers itself in them.
 
 ## Installation

@@ -8,7 +8,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
-import { BookOpen, Moon, Plus, RefreshCw, Server, Sun, Unplug, Waypoints } from 'lucide-react';
+import { BookOpen, Moon, Plus, Server, Sun, Unplug, Waypoints } from 'lucide-react';
 import '@fontsource-variable/schibsted-grotesk';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import { version } from '../package.json';
@@ -79,28 +79,25 @@ function App() {
   const finish = useCallback(() => setStage('ready'), []);
   const notify = (message, error = false) => setToast({ id: ++sequence.current, message, error });
 
-  const inspect = useCallback(async machine => {
-    const update = change => setHealth(current => ({ ...current, [machine.id]: { ...current[machine.id], ...change } }));
-    update({ loading: true });
-    try {
-      update({ loading: false, error: null, data: await request('probe', machine.id) });
-    } catch (error) {
-      update({ loading: false, error: error.message, data: null });
-    }
+  // Starts over with the current list; the last values stay on screen until new ones arrive.
+  const watch = useCallback(list => {
+    request('watch', list.some(machine => machine.configured)).catch(() => {});
   }, []);
 
   const load = useCallback(async () => {
     const list = await request('list');
     setMachines(list);
     setInventory('ready');
-    return list;
-  }, []);
+    watch(list);
+  }, [watch]);
 
   const open = useCallback(() => {
     setInventory('loading');
-    load().then(list => list.filter(machine => machine.configured).forEach(inspect), () => setInventory('error'));
-  }, [load, inspect]);
+    load().catch(() => setInventory('error'));
+  }, [load]);
 
+  useEffect(() => window.rubra.onMetrics(({ id, data, error }) =>
+    setHealth(current => ({ ...current, [id]: { data, error } }))), []);
   useEffect(open, [open]);
   useEffect(() => {
     request('integrationStatus').then(setIntegrations)
@@ -134,6 +131,11 @@ function App() {
     }
   }
 
+  function reconnect(machine) {
+    setHealth(({ [machine.id]: _, ...others }) => others);
+    watch(machines);
+  }
+
   async function check(client, force) {
     setChecking(client ?? 'all');
     try {
@@ -150,7 +152,6 @@ function App() {
     await load();
     setEditing(null);
     notify(connected ? `${machine.name} está conectada.` : 'Alterações salvas.');
-    if (connected && machine.configured) inspect(machine);
   }
 
   async function removed(machine, revoked) {
@@ -192,15 +193,13 @@ function App() {
           <motion.div className="page" key={page} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: .1 } }}
             transition={{ duration: .28, ease }}>
             <div className="page-header"><div><h1>{pages.find(([id]) => id === page)[1]}</h1><p>{subtitle}</p></div>
-              {page === 'machines' && machines.length > 0 && <>
-                <Button onClick={() => machines.filter(machine => machine.configured).forEach(inspect)}
-                  disabled={Object.values(health).some(entry => entry.loading)}><RefreshCw size={15}/> Atualizar</Button>
-                <Button variant="primary" title="Ctrl+N" onClick={() => setEditing({})}><Plus size={17}/> Nova máquina</Button></>}
+              {page === 'machines' && machines.length > 0 &&
+                <Button variant="primary" title="Ctrl+N" onClick={() => setEditing({})}><Plus size={17}/> Nova máquina</Button>}
               {page === 'integrations' && <Button disabled={!!checking} onClick={() => check()}>
                 {checking === 'all' ? <Spinner/> : <Unplug size={15}/>} {checking === 'all' ? 'Verificando…' : 'Verificar todos'}</Button>}
             </div>
             {page === 'machines' && <Machines {...{ inventory, machines, health, changing }} onAdd={() => setEditing({})}
-              onEdit={machine => setEditing({ machine })} onRefresh={inspect} onAccess={changeAccess} onRetry={open}/>}
+              onEdit={machine => setEditing({ machine })} onReconnect={reconnect} onAccess={changeAccess} onRetry={open}/>}
             {page === 'integrations' && <Assistants {...{ integrations, checking }} onCheck={check}/>}
             {page === 'help' && <Help/>}
           </motion.div>

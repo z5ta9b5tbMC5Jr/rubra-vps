@@ -51,7 +51,7 @@ Example requests:
 
 ## Watch the metrics
 
-Metrics are read when the app opens and when you click **Atualizar** (Refresh). **Carga** (Load) is the last-minute average divided by the number of CPUs. The bars change color at 75% and at 90%.
+Metrics are updated every 2 seconds while the window is open. Rubra keeps a single SSH connection per machine and closes it when you minimize or close the app. If the connection drops, it retries on its own. **CPU** is the usage of all cores since the previous reading. The bars change color at 75% and at 90%.
 
 ## Edit or remove
 

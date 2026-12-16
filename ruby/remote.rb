@@ -156,7 +156,7 @@ module Remote
     }.merge(options))
     yield session
   rescue Net::SSH::HostKeyError
-    raise OperationError, 'A identidade desta VPS mudou. Se você reinstalou o servidor, remova a máquina e cadastre de novo. Caso contrário, não prossiga.'
+    raise IdentityChanged, 'A identidade desta VPS mudou. Se você reinstalou o servidor, remova a máquina e cadastre de novo. Caso contrário, não prossiga.'
   rescue Net::SSH::AuthenticationFailed
     message = if options[:password]
                 'A VPS recusou o usuário ou a senha. Confira os dados e se o provedor permite login por senha.'
@@ -225,6 +225,37 @@ module Remote
       result['aviso'] = 'Tempo esgotado. O comando pode continuar em execução na VPS.'
     end
     result
+  end
+
+  # Runs an endless command and yields the text before each separator, with its first capture.
+  def follow(machine, command, separator, stall:)
+    with_key(machine) do |session|
+      buffer = ''.b
+      received = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      finished = false
+      session.open_channel do |channel|
+        channel.on_close { finished = true }
+        channel.exec(command) do |active, accepted|
+          raise OperationError, 'A VPS recusou a execução do comando.' unless accepted
+
+          active.on_data do |_, data|
+            received = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+            buffer << data
+            while (match = separator.match(buffer))
+              buffer = match.post_match
+              yield match.pre_match, match[1]
+            end
+            raise OperationError, 'Resposta inesperada da VPS.' if buffer.bytesize > 65_536
+          end
+        end
+      end
+      session.loop(0.25) do
+        raise OperationError, 'A VPS parou de responder.' if Process.clock_gettime(Process::CLOCK_MONOTONIC) - received > stall
+
+        !finished
+      end
+    end
+    raise OperationError, 'A conexão SSH foi interrompida.'
   end
 
   def execute(machine, command, sudo:, timeout:)

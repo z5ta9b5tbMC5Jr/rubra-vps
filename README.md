@@ -13,7 +13,7 @@
 
 </div>
 
-![Tela de máquinas com carga, memória, disco e permissão da IA em cada VPS](docs/images/machines.png)
+![Tela de máquinas com CPU, memória, disco e permissão da IA em cada VPS](docs/images/machines.png)
 
 O Rubra VPS é um aplicativo desktop para quem programa com IA e precisa que o assistente acesse um servidor. Ele configura a chave SSH, guarda as credenciais cifradas no seu computador e oferece a VPS aos assistentes por [MCP](https://modelcontextprotocol.io). Com isso, você pode pedir:
 
@@ -24,7 +24,7 @@ O Rubra VPS é um aplicativo desktop para quem programa com IA e precisa que o a
 - **SSH automático:** o Rubra entra uma vez com a senha, instala uma chave exclusiva na VPS e testa o acesso.
 - **Permissão por máquina:** sem acesso, só consultas ou acesso total, alterável a qualquer momento.
 - **Credenciais protegidas:** os dados ficam cifrados no seu computador, e as ferramentas MCP nunca devolvem a senha ou a chave.
-- **Métricas:** carga, memória, disco e tempo no ar de cada VPS.
+- **Métricas em tempo real:** CPU, memória, disco e tempo no ar de cada VPS.
 - **Registro automático:** o app encontra Codex, Claude Code e Claude Desktop e se registra neles.
 
 ## Instalação

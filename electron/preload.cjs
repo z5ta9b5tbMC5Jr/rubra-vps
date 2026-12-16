@@ -6,18 +6,22 @@
  * @license MIT
  */
 const { contextBridge, ipcRenderer } = require('electron');
+
+function subscribe(channel, callback) {
+  const listener = (_event, value) => callback(value);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.off(channel, listener);
+}
+
 contextBridge.exposeInMainWorld('rubra', {
   launchReady: () => ipcRenderer.invoke('launch-ready'),
   list: () => ipcRenderer.invoke('list'),
   save: (profile) => ipcRenderer.invoke('save', profile),
   remove: (id) => ipcRenderer.invoke('remove', id),
-  onProgress: (callback) => {
-    const listener = (_event, step) => callback(step);
-    ipcRenderer.on('progress', listener);
-    return () => ipcRenderer.off('progress', listener);
-  },
+  onProgress: (callback) => subscribe('progress', callback),
+  onMetrics: (callback) => subscribe('metrics', callback),
   copy: (text) => ipcRenderer.invoke('copy', text),
-  probe: (id) => ipcRenderer.invoke('probe', id),
+  watch: (active) => ipcRenderer.invoke('watch', active),
   integrate: (options) => ipcRenderer.invoke('integrate', options),
   integrationStatus: () => ipcRenderer.invoke('integration-status')
 });

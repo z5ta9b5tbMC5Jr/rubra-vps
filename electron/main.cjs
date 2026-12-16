@@ -6,9 +6,10 @@
  * @license MIT
  */
 const { app, BrowserWindow, clipboard, ipcMain } = require('electron');
-const { execFile } = require('node:child_process');
+const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const { join } = require('node:path');
+const { createInterface } = require('node:readline');
 const { pathToFileURL } = require('node:url');
 const { prepareIntegrations } = require('./integrations.cjs');
 
@@ -64,6 +65,40 @@ function serialized(callback) {
   return operation;
 }
 
+// Runs the metrics process while the window is visible and restarts it if it stops.
+function createMonitor(window) {
+  let child;
+  let timer;
+  let wanted = false;
+  let generation = 0;
+  function stop() {
+    generation += 1;
+    clearTimeout(timer);
+    child?.kill();
+    child = undefined;
+  }
+  async function start() {
+    stop();
+    if (!wanted || window.isDestroyed() || window.isMinimized()) return;
+    const current = generation;
+    const retry = () => { if (current === generation) timer = setTimeout(start, 5000); };
+    const executable = await rubyPath().catch(() => null);
+    if (current !== generation) return;
+    if (!executable) return retry();
+    child = spawn(executable, [backend, 'watch', app.getPath('userData')], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+    child.stdin.on('error', () => {});
+    child.on('error', retry);
+    child.on('exit', retry);
+    createInterface({ input: child.stdout }).on('line', line => {
+      if (current === generation && !window.isDestroyed()) window.webContents.send('metrics', JSON.parse(line));
+    });
+  }
+  window.on('minimize', stop);
+  window.on('restore', start);
+  window.on('closed', stop);
+  return active => { wanted = active === true; return start(); };
+}
+
 let automaticPreparation;
 
 async function prepare({ client, force } = {}) {
@@ -108,7 +143,8 @@ if (!app.requestSingleInstanceLock()) {
       return true;
     });
     handle('list', () => ruby('list'));
-    handle('probe', (id) => ruby('probe', id));
+    const monitor = createMonitor(window);
+    handle('watch', async (active) => { await monitor(active); return true; });
     handle('remove', (id) => serialized(() => ruby('remove', id)));
     handle('save', (profile) => serialized(() => ruby('save', profile, step => {
       if (!window.isDestroyed()) window.webContents.send('progress', step);

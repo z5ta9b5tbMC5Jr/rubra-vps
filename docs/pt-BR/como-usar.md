@@ -51,7 +51,7 @@ Exemplos de pedidos:
 
 ## Acompanhar as métricas
 
-As métricas são consultadas quando o app abre e quando você clica em **Atualizar**. **Carga** é a média do último minuto dividida pelo número de CPUs. As barras mudam de cor a partir de 75% e de 90%.
+As métricas são atualizadas a cada 2 segundos enquanto a janela está aberta. O Rubra mantém uma única conexão SSH por máquina e a encerra quando você minimiza ou fecha o app. Se a conexão cair, ele tenta de novo sozinho. **CPU** é o uso de todos os núcleos desde a leitura anterior. As barras mudam de cor a partir de 75% e de 90%.
 
 ## Editar ou remover
 

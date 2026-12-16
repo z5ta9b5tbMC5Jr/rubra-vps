@@ -8,6 +8,7 @@ require 'json'
 
 class OperationError < StandardError; end
 class AccessDenied < OperationError; end
+class IdentityChanged < OperationError; end
 
 require_relative 'vault'
 require_relative 'remote'
@@ -19,6 +20,8 @@ CHECKS = {
   'resources' => 'cat /proc/loadavg /proc/uptime && grep -c ^processor /proc/cpuinfo && ' \
                  'grep -E "^(MemTotal|MemAvailable|SwapTotal|SwapFree):" /proc/meminfo && LC_ALL=C df -Pk /'
 }.freeze
+
+require_relative 'metrics'
 
 def disk(line)
   fields = line.to_s.split
@@ -48,19 +51,6 @@ def resources(output)
     'swapKiB' => { 'total' => memory['SwapTotal'].to_i, 'free' => memory['SwapFree'].to_i },
     'disk' => disk(lines.last)
   }
-end
-
-# The interface shows metrics when the system has them; a login without /proc is still a success.
-def probe(machine)
-  Remote.with_key(machine) do |session|
-    result = Remote.run(session, Remote.shell(CHECKS['resources']), timeout: 15)
-    metrics = begin
-      result['exit_code'] == 0 ? resources(result['stdout']) : {}
-    rescue OperationError
-      {}
-    end
-    { 'reachable' => true }.merge(metrics)
-  end
 end
 
 def tool(name, description, properties, required, read_only:)
@@ -168,7 +158,7 @@ def serve(machines)
         versions = %w[2025-11-25 2025-06-18 2025-03-26 2024-11-05]
         version = params['protocolVersion']
         result = { protocolVersion: versions.include?(version) ? version : versions.first,
-                   capabilities: { tools: {} }, serverInfo: { name: 'rubra-vps', version: '0.3.1' } }
+                   capabilities: { tools: {} }, serverInfo: { name: 'rubra-vps', version: '0.4.0' } }
       when 'ping'
         result = {}
       when 'tools/list'
@@ -192,8 +182,9 @@ end
 action, directory = ARGV
 begin
   machines = Machines.new(directory)
-  if action == 'mcp'
-    serve(machines)
+  case action
+  when 'mcp' then serve(machines)
+  when 'watch' then LiveMetrics.new(machines.all).run
   else
     # Input arrives through stdin because command lines are visible to other processes.
     input = JSON.parse(STDIN.read)
@@ -201,7 +192,6 @@ begin
              when 'list' then machines.all.map { |machine| machines.visible(machine) }
              when 'save' then machines.save(input) { |step| STDERR.puts "step:#{step}" }
              when 'remove' then machines.remove(input)
-             when 'probe' then probe(machines.find(input))
              end
     puts JSON.generate(value: result)
   end

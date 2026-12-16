@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.3.1]
+## [0.4.0]
 
 ### Português
 
@@ -11,7 +11,7 @@ Primeira versão pública.
 - Permissão por máquina: sem acesso, consultas ou total.
 - Ferramentas MCP para consultar recursos, executar comandos e enviar arquivos.
 - Registro automático em Codex, Claude Code e Claude Desktop.
-- Interface e abertura novas, com métricas de cada VPS.
+- Interface e abertura novas, com métricas de cada VPS em tempo real.
 
 O instalador é para Windows x64 e ainda não tem assinatura digital.
 
@@ -24,6 +24,6 @@ First public version.
 - Per-machine permission: no access, queries or full.
 - MCP tools to query resources, run commands and upload files.
 - Automatic registration in Codex, Claude Code and Claude Desktop.
-- New interface and opening, with metrics for each VPS.
+- New interface and opening, with live metrics for each VPS.
 
 The installer is for Windows x64 and is not digitally signed yet.
