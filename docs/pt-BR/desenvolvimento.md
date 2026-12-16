@@ -22,7 +22,7 @@ A distribuição oficial é só para Windows. Os testes do backend também rodam
 flowchart LR
   UI["Interface React"] -- IPC --> Main["Electron"]
   Main -- "JSON pela entrada padrão" --> Ruby["Backend Ruby"]
-  AI["Codex / Claude"] -- MCP --> Ruby
+  AI["Assistentes de IA"] -- MCP --> Ruby
   Ruby --> DB[("SQLite cifrado")]
   Ruby -- SSH --> VPS["VPS"]
 ```

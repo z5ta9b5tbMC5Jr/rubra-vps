@@ -4,7 +4,7 @@
 
 # Rubra VPS
 
-**Sua VPS conectada ao Codex e ao Claude. Você informa IP, usuário e senha, e o Rubra faz o resto.**
+**Sua VPS conectada ao Codex, Claude, Cursor, VS Code e Gemini. Você informa IP, usuário e senha, e o Rubra faz o resto.**
 
 [![CI](https://github.com/z5ta9b5tbMC5Jr/rubra-vps/actions/workflows/ci.yml/badge.svg)](https://github.com/z5ta9b5tbMC5Jr/rubra-vps/actions/workflows/ci.yml)
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-a30d31)](LICENSE)
@@ -27,7 +27,7 @@ O Rubra VPS é um aplicativo desktop para quem programa com IA e precisa que o a
 - **Histórico:** consulte depois o que cada assistente fez em cada máquina.
 - **Credenciais protegidas:** os dados ficam cifrados no seu computador, e as ferramentas MCP nunca devolvem a senha ou a chave.
 - **Métricas em tempo real:** CPU, memória, disco e tempo no ar de cada VPS.
-- **Registro automático:** o app encontra Codex, Claude Code e Claude Desktop e se registra neles.
+- **Registro automático:** o app encontra Codex, Claude Code, Claude Desktop, Cursor, VS Code e Gemini CLI e se registra neles.
 - **Atualização pelo app:** as novas versões são baixadas sozinhas e instaladas quando você quiser.
 - **Português e inglês:** o idioma segue o do Windows e pode ser trocado na barra lateral.
 
@@ -40,7 +40,7 @@ Requer Windows 10 ou 11 de 64 bits.
 1. Baixe `Rubra-VPS-Setup-<versão>-x64.exe` em [Releases](https://github.com/z5ta9b5tbMC5Jr/rubra-vps/releases).
 2. Execute o instalador. Ele ainda não tem assinatura digital, então o SmartScreen pode exibir um aviso. Veja como [conferir o arquivo](docs/pt-BR/solucao-de-problemas.md#o-windows-alerta-sobre-o-instalador).
 3. Abra o Rubra, clique em **Adicionar VPS** e informe os dados que o provedor enviou.
-4. Feche e abra o Codex ou o Claude e faça o pedido usando o nome da máquina.
+4. Feche e abra o seu assistente e faça o pedido usando o nome da máquina.
 
 ## Antes de liberar o acesso total
 
@@ -64,4 +64,4 @@ Criado por **Bypass-dev** ([@z5ta9b5tbMC5Jr](https://github.com/z5ta9b5tbMC5Jr))
 
 Distribuído sob a [licença MIT](LICENSE): você pode usar, modificar e redistribuir, inclusive comercialmente, mantendo o aviso de direitos autorais. O software é fornecido sem garantias. Os componentes de terceiros mantêm as próprias licenças, incluídas no instalador.
 
-Projeto independente, sem vínculo com a OpenAI ou a Anthropic.
+Projeto independente, sem vínculo com a OpenAI, a Anthropic, a Cursor, a Microsoft, o GitHub ou o Google.

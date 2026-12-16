@@ -22,7 +22,7 @@ The official distribution is Windows only. The backend tests also run on Linux. 
 flowchart LR
   UI["React interface"] -- IPC --> Main["Electron"]
   Main -- "JSON over stdin" --> Ruby["Ruby backend"]
-  AI["Codex / Claude"] -- MCP --> Ruby
+  AI["AI assistants"] -- MCP --> Ruby
   Ruby --> DB[("Encrypted SQLite")]
   Ruby -- SSH --> VPS["VPS"]
 ```

@@ -4,7 +4,7 @@
 
 # Rubra VPS
 
-**Your VPS, connected to Codex and Claude. Enter the IP, user and password, and Rubra does the rest.**
+**Your VPS, connected to Codex, Claude, Cursor, VS Code and Gemini. Enter the IP, user and password, and Rubra does the rest.**
 
 [![CI](https://github.com/z5ta9b5tbMC5Jr/rubra-vps/actions/workflows/ci.yml/badge.svg)](https://github.com/z5ta9b5tbMC5Jr/rubra-vps/actions/workflows/ci.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-a30d31)](LICENSE)
@@ -27,7 +27,7 @@ Rubra VPS is a desktop app for people who code with AI and need the assistant to
 - **History:** check later what each assistant did on each machine.
 - **Protected credentials:** data is encrypted on your computer, and the MCP tools never return the password or the key.
 - **Live metrics:** CPU, memory, disk and uptime for each VPS.
-- **Automatic registration:** the app finds Codex, Claude Code and Claude Desktop and registers itself in them.
+- **Automatic registration:** the app finds Codex, Claude Code, Claude Desktop, Cursor, VS Code and Gemini CLI and registers itself in them.
 - **Updates from the app:** new versions download on their own and install when you choose.
 - **English and Portuguese:** the language follows Windows and can be changed in the sidebar.
 
@@ -40,7 +40,7 @@ Requires 64-bit Windows 10 or 11.
 1. Download `Rubra-VPS-Setup-<version>-x64.exe` from [Releases](https://github.com/z5ta9b5tbMC5Jr/rubra-vps/releases).
 2. Run the installer. It is not digitally signed yet, so SmartScreen may show a warning. See how to [verify the file](docs/en/troubleshooting.md#windows-warns-about-the-installer).
 3. Open Rubra, click **Add VPS** and enter the details your provider sent you.
-4. Close and reopen Codex or Claude, then make your request using the machine's name.
+4. Close and reopen your assistant, then make your request using the machine's name.
 
 ## Before granting full access
 
@@ -64,4 +64,4 @@ Created by **Bypass-dev** ([@z5ta9b5tbMC5Jr](https://github.com/z5ta9b5tbMC5Jr))
 
 Released under the [MIT License](LICENSE): you may use, modify and redistribute it, including commercially, as long as you keep the copyright notice. The software comes with no warranty. Third-party components keep their own licenses, which ship with the installer.
 
-This is an independent project, not affiliated with OpenAI or Anthropic.
+This is an independent project, not affiliated with OpenAI, Anthropic, Cursor, Microsoft, GitHub or Google.

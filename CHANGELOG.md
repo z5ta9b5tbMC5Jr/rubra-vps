@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.6.0]
+
+### Português
+
+- **Mais assistentes:** o Rubra também se registra no Cursor, no VS Code (GitHub Copilot, no editor e na CLI) e no Gemini CLI.
+- Assistentes não instalados ficam no fim da lista.
+- O registro mantém os comentários nos arquivos de configuração em JSON.
+
+O instalador é para Windows x64 e ainda não tem assinatura digital.
+
+### English
+
+- **More assistants:** Rubra also registers itself in Cursor, VS Code (GitHub Copilot, in the editor and the CLI) and Gemini CLI.
+- Assistants that are not installed go to the end of the list.
+- Registration keeps the comments in JSON configuration files.
+
+The installer is for Windows x64 and is not digitally signed yet.
+
 ## [0.5.0]
 
 ### Português

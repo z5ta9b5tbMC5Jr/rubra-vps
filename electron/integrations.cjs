@@ -1,5 +1,5 @@
 /**
- * Rubra VPS: Finds Codex, Claude Code and Claude Desktop and registers the MCP server in them.
+ * Rubra VPS: Finds the installed AI assistants and registers the MCP server in them.
  *
  * @author Bypass-dev
  * @copyright 2026 Bypass-dev
@@ -10,11 +10,12 @@ const { isDeepStrictEqual, promisify } = require('node:util');
 const { basename, delimiter, dirname, isAbsolute, join, resolve } = require('node:path');
 const { stat, readFile, writeFile, mkdir, rename, unlink } = require('node:fs/promises');
 const { randomUUID } = require('node:crypto');
+const { applyEdits, modify, parse: parseJson } = require('jsonc-parser');
 
 const exec = promisify(execFile);
 const WINDOWS = process.platform === 'win32';
 const SERVER = 'rubra-vps';
-const CLIENTS = ['codex', 'claude', 'desktop'];
+const CLIENTS = ['codex', 'claude', 'desktop', 'cursor', 'vscode', 'gemini'];
 
 async function exists(path, directory = false) {
   if (!path) return false;
@@ -93,14 +94,35 @@ async function claudeDesktop(home, roaming, local) {
   return installed || await exists(legacy) ? legacy : null;
 }
 
+// Commands that installers add to PATH also reveal programs installed in another folder.
+function onPath({ home, local }, ...path) {
+  return executablePaths(home, local).map(directory => join(directory, ...path));
+}
+
+function programFiles(...path) {
+  return process.env.ProgramFiles ? [join(process.env.ProgramFiles, ...path)] : [];
+}
+
 function object(value) {
   return value && typeof value === 'object' && !Array.isArray(value);
 }
 
 function jsonConfig(raw, section) {
-  const config = raw === undefined ? {} : JSON.parse(raw.replace(/^\uFEFF/, ''));
-  if (!object(config) || (section in config && !object(config[section]))) throw new Error('Invalid configuration');
+  const errors = [];
+  const config = raw?.trim() ? parseJson(raw.replace(/^\uFEFF/, ''), errors, { allowTrailingComma: true }) : {};
+  if (errors.length || !object(config) || (section in config && !object(config[section]))) throw new Error('Invalid configuration');
   return config;
+}
+
+// Adds only Rubra's entry and keeps the comments.
+function replaceJson(original, server) {
+  const text = original?.trim() ? original.replace(/^\uFEFF/, '') : '{}\n';
+  const formattingOptions = { insertSpaces: true, tabSize: 2, eol: text.includes('\r\n') ? '\r\n' : '\n' };
+  const next = applyEdits(text, modify(text, ['mcpServers', SERVER], server, { formattingOptions }));
+  const before = jsonConfig(text, 'mcpServers');
+  const expected = { ...before, mcpServers: { ...before.mcpServers, [SERVER]: server } };
+  if (!isDeepStrictEqual(jsonConfig(next, 'mcpServers'), expected)) throw new Error('Invalid MCP configuration');
+  return next;
 }
 
 async function writeConfig(path, original, next) {
@@ -123,10 +145,10 @@ function matches(config, entry) {
 
 // Another copy of Rubra wrote this entry, for example one run from source or installed in another folder.
 function stale(config) {
-  const { command, args, type, env, ...custom } = object(config) ? config : {};
+  const { command, args, type, env, tools = ['*'], ...custom } = object(config) ? config : {};
   const file = path => typeof path === 'string' ? basename(path.replaceAll('\\', '/')).toLowerCase() : '';
   return ['ruby', 'ruby.exe'].includes(file(command)) && Array.isArray(args) && args.length === 3 &&
-    file(args[0]) === 'backend.rb' && args[1] === 'mcp' &&
+    file(args[0]) === 'backend.rb' && args[1] === 'mcp' && isDeepStrictEqual(tools, ['*']) &&
     Object.keys(env ?? {}).length === 0 && Object.keys(custom).length === 0;
 }
 
@@ -160,26 +182,83 @@ function replaceToml(original, entry, { parse, stringify }) {
   return next;
 }
 
+// Each one returns where its servers are configured, or null when it is not installed.
+const jsonClients = {
+  async desktop({ home, roaming, local }) {
+    return { path: await claudeDesktop(home, roaming, local) };
+  },
+
+  async cursor(context) {
+    const installed = await firstExisting([
+      join(context.local, 'Programs', 'cursor', 'Cursor.exe'),
+      ...programFiles('cursor', 'Cursor.exe'),
+      ...onPath(context, '..', '..', '..', 'Cursor.exe'),
+      ...(WINDOWS ? [] : onPath(context, 'cursor'))
+    ]);
+    return installed && { path: join(context.home, '.cursor', 'mcp.json') };
+  },
+
+  // VS Code and the Copilot CLI share this file. VS Code no longer recommends the one in its own profile.
+  async vscode(context, entry) {
+    const editions = [['Microsoft VS Code', 'Code.exe'], ['Microsoft VS Code Insiders', 'Code - Insiders.exe']];
+    const installed = await firstExisting([
+      ...editions.flatMap(([folder, name]) =>
+        [join(context.local, 'Programs', folder, name), ...programFiles(folder, name), ...onPath(context, '..', name)]),
+      ...(WINDOWS ? ['copilot.exe', 'copilot.cmd'] : ['code', 'copilot']).flatMap(name => onPath(context, name)),
+      join(context.roaming, 'npm', 'copilot.cmd')
+    ]);
+    if (!installed) return null;
+    const directory = resolve(context.home, process.env.COPILOT_HOME || '.copilot');
+    return {
+      path: join(directory, 'mcp-config.json'),
+      server: { type: 'stdio', ...entry, tools: ['*'] },
+      disabled: async () => {
+        const { disabledMcpServers } = jsonConfig(await readOptional(join(directory, 'settings.json')), 'mcpServers');
+        return Array.isArray(disabledMcpServers) && disabledMcpServers.includes(SERVER);
+      }
+    };
+  },
+
+  async gemini(context) {
+    const installed = await firstExisting([
+      ...(WINDOWS ? ['gemini.exe', 'gemini.cmd'] : ['gemini']).flatMap(name => onPath(context, name)),
+      join(context.roaming, 'npm', 'gemini.cmd')
+    ]);
+    if (!installed) return null;
+    const directory = join(resolve(context.home, process.env.GEMINI_CLI_HOME || '.'), '.gemini');
+    return {
+      path: join(directory, 'settings.json'),
+      disabled: async ({ mcp }) => {
+        const states = jsonConfig(await readOptional(join(directory, 'mcp-server-enablement.json')), 'mcpServers');
+        return states[SERVER]?.enabled === false || (Array.isArray(mcp?.excluded) && mcp.excluded.includes(SERVER)) ||
+          (Array.isArray(mcp?.allowed) && !mcp.allowed.includes(SERVER));
+      }
+    };
+  }
+};
+
 async function configure(client, context, entry, force) {
   const { home, roaming, local } = context;
-  if (client === 'desktop') {
-    const path = await claudeDesktop(home, roaming, local);
+  if (Object.hasOwn(jsonClients, client)) {
+    const { path, server = entry, disabled } = await jsonClients[client](context, entry) ?? {};
     if (!path) return 'missing';
     const original = await readOptional(path);
     const config = jsonConfig(original, 'mcpServers');
-    const state = inspect(config.mcpServers, entry, force);
+    const state = inspect(config.mcpServers, entry, force, await disabled?.(config));
     if (state) return state;
-    config.mcpServers = { ...config.mcpServers, [SERVER]: entry };
-    await writeConfig(path, original, JSON.stringify(config, null, 2) + '\n');
+    await writeConfig(path, original, replaceJson(original, server));
     return 'registered';
   }
 
   const command = await cli(client, home, roaming, local);
+  const codexHome = resolve(home, process.env.CODEX_HOME || '.codex');
   const codexDesktop = client === 'codex' && WINDOWS &&
     await exists(join(local, 'Packages', 'OpenAI.Codex_2p2nqsd0c76g0'), true);
   if (!command && !codexDesktop) return 'missing';
   const run = (args) => exec(command.executable, [...command.args, ...args], {
-    cwd: home, windowsHide: true, timeout: 12000, maxBuffer: 65536
+    cwd: home, windowsHide: true, timeout: 12000, maxBuffer: 65536,
+    // Codex ignores a redirected home folder, so it is told which one to change.
+    env: { ...process.env, CODEX_HOME: codexHome }
   });
   if (command) await run(['--version']);
 
@@ -197,7 +276,7 @@ async function configure(client, context, entry, force) {
   }
 
   const { parse, stringify } = require('smol-toml');
-  const path = join(resolve(home, process.env.CODEX_HOME || '.codex'), 'config.toml');
+  const path = join(codexHome, 'config.toml');
   const original = await readOptional(path);
   const config = parse(original ?? '');
   if ('mcp_servers' in config && !object(config.mcp_servers)) return 'conflict';

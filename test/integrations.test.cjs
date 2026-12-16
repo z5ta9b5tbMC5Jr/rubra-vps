@@ -28,7 +28,8 @@ beforeEach(() => {
   desktop = join(context.roaming, 'Claude', 'claude_desktop_config.json');
   codex = join(context.home, '.codex', 'config.toml');
   process.env.PATH = '';
-  delete process.env.CODEX_HOME;
+  process.env.ProgramFiles = join(root, 'programs');
+  for (const name of ['CODEX_HOME', 'COPILOT_HOME', 'GEMINI_CLI_HOME']) delete process.env[name];
 });
 afterEach(() => {
   Object.assign(process.env, environment);
@@ -67,4 +68,58 @@ test('respects an entry disabled by the user', options, async () => {
   writeFileSync(codex, `[mcp_servers.rubra-vps]\ncommand = '${entry.command}'\nargs = ['${entry.args.join("', '")}']\nenabled = false\n`);
   assert.equal(await run('codex'), 'disabled');
   assert.equal(parse(readFileSync(codex, 'utf8')).mcp_servers['rubra-vps'].enabled, false);
+});
+
+function install(...path) {
+  mkdirSync(join(root, ...path.slice(0, -1)), { recursive: true });
+  writeFileSync(join(root, ...path), '');
+}
+
+test('registers in Cursor, VS Code and Gemini CLI only when installed', options, async () => {
+  for (const client of ['cursor', 'vscode', 'gemini']) assert.equal(await run(client), 'missing');
+  install('local', 'Programs', 'cursor', 'Cursor.exe');
+  install('programs', 'Microsoft VS Code', 'Code.exe');
+  install('roaming', 'npm', 'gemini.cmd');
+  const files = {
+    cursor: [['.cursor', 'mcp.json'], entry],
+    vscode: [['.copilot', 'mcp-config.json'], { type: 'stdio', ...entry, tools: ['*'] }],
+    gemini: [['.gemini', 'settings.json'], entry]
+  };
+  for (const [client, [path, server]] of Object.entries(files)) {
+    assert.equal(await run(client), 'registered');
+    assert.deepEqual(JSON.parse(readFileSync(join(context.home, ...path), 'utf8')), { mcpServers: { 'rubra-vps': server } });
+    assert.equal(await run(client), 'ready');
+  }
+});
+
+test('finds programs installed elsewhere through PATH', options, async () => {
+  install('outro', 'Code.exe');
+  process.env.PATH = join(root, 'outro', 'bin');
+  assert.equal(await run('vscode'), 'registered');
+  assert.equal(await run('cursor'), 'missing');
+});
+
+test('keeps comments and other servers, and leaves broken files alone', options, async () => {
+  install('local', 'Programs', 'cursor', 'Cursor.exe');
+  mkdirSync(join(context.home, '.cursor'));
+  const path = join(context.home, '.cursor', 'mcp.json');
+  writeFileSync(path, '{\n  // meu servidor\n  "mcpServers": {\n    "outro": { "command": "x" }, // fica\n  },\n}\n');
+  assert.equal(await run('cursor'), 'registered');
+  const text = readFileSync(path, 'utf8');
+  assert.ok(text.includes('// meu servidor') && text.includes('// fica') && /"outro": \{\s*"command": "x"\s*\}/.test(text));
+  assert.equal(await run('cursor'), 'ready');
+  writeFileSync(path, '{ "mcpServers": ');
+  assert.equal(await run('cursor'), 'error');
+  assert.equal(readFileSync(path, 'utf8'), '{ "mcpServers": ');
+});
+
+test('reports servers disabled in VS Code and Gemini CLI', options, async () => {
+  install('programs', 'Microsoft VS Code', 'Code.exe');
+  install('roaming', 'npm', 'gemini.cmd');
+  await run('vscode');
+  await run('gemini');
+  writeFileSync(join(context.home, '.copilot', 'settings.json'), '{"disabledMcpServers":["rubra-vps"]}');
+  writeFileSync(join(context.home, '.gemini', 'mcp-server-enablement.json'), '{"rubra-vps":{"enabled":false}}');
+  assert.equal(await run('vscode'), 'disabled');
+  assert.equal(await run('gemini'), 'disabled');
 });

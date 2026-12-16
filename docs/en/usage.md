@@ -62,7 +62,9 @@ Rubra keeps the 1,000 most recent records and shows the last 200. **Clear histor
 
 ## Connect the assistants
 
-When it opens, the installed app looks for Codex, Claude Code and Claude Desktop and registers itself in the ones it finds. See the result under **Assistants**. After the first registration, close and reopen the assistant.
+When it opens, the installed app looks for Codex, Claude Code, Claude Desktop, Cursor, VS Code and Gemini CLI and registers itself in the ones it finds. See the result under **Assistants**. After the first registration, close and reopen the assistant.
+
+In **VS Code**, the registration applies to GitHub Copilot, both in the editor and in the CLI, and needs a recent version of the editor. **Gemini CLI** only loads MCP servers in trusted folders. Some assistants ask you to confirm the `rubra-vps` server the first time.
 
 Example requests:
 
@@ -99,7 +101,13 @@ codex mcp remove rubra-vps
 claude mcp remove --scope user rubra-vps
 ```
 
-For Claude Desktop, edit `claude_desktop_config.json` and remove `rubra-vps` from `mcpServers`.
+For Claude Desktop, edit `claude_desktop_config.json` and remove `rubra-vps` from `mcpServers`. Do the same in these files, if you use the assistants:
+
+| Assistant | File |
+|---|---|
+| Cursor | `%USERPROFILE%\.cursor\mcp.json` |
+| VS Code and Copilot CLI | `%USERPROFILE%\.copilot\mcp-config.json` |
+| Gemini CLI | `%USERPROFILE%\.gemini\settings.json` |
 
 ---
 

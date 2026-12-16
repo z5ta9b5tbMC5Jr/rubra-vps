@@ -11,7 +11,8 @@ import { ChevronRight, History as HistoryIcon, TriangleAlert } from 'lucide-reac
 import { locale, msg, t } from './i18n';
 import { Button, ease, Spinner } from './ui';
 
-const clients = { 'claude-code': 'Claude Code', 'claude-ai': 'Claude Desktop', 'codex-mcp-client': 'Codex' };
+const clients = [[/^claude-code/, 'Claude Code'], [/^claude-ai/, 'Claude Desktop'], [/^codex/, 'Codex'], [/^cursor/, 'Cursor'],
+  [/^gemini/, 'Gemini CLI'], [/^Visual Studio Code/, 'VS Code'], [/copilot/, 'GitHub Copilot']];
 const outcomes = {
   pending: ['pending', msg('Aguardando você')],
   approved: ['pending', msg('Aprovado, aguardando o assistente')],
@@ -22,7 +23,7 @@ const outcomes = {
 };
 const risky = /\brm\s+(-\w+\s+)*-\w*[rf]|\bmkfs|\bdd\s[^\n]*\bof=|\b(drop|truncate)\s+(table|database|schema)|\b(shutdown|reboot|poweroff|halt)\b|\bprune\b|\bdown\s[^\n]*(-v|--volumes)\b|\bfind\b[^\n]*-delete|\b(wipefs|shred|userdel|fdisk|parted)\b/i;
 
-export const clientName = event => clients[event.client] ?? event.client;
+export const clientName = event => clients.find(([pattern]) => pattern.test(event.client))?.[1] ?? event.client;
 
 // Characters that could make a command look different from what will run are shown as codes.
 function exact(text) {

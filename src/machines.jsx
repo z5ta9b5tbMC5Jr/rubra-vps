@@ -78,7 +78,7 @@ function Empty({ onAdd }) {
       <span><Bot size={24}/></span><i/><span className="route-mark"><Mark/></span><i/><span><Server size={24}/></span>
     </div>
     <h2>{t('Conecte sua primeira VPS')}</h2>
-    <p>{t('Informe o IP, o usuário e a senha. O Rubra configura a chave SSH, e o Codex e o Claude passam a usar a máquina com a permissão que você escolher.')}</p>
+    <p>{t('Informe o IP, o usuário e a senha. O Rubra configura a chave SSH, e os seus assistentes passam a usar a máquina com a permissão que você escolher.')}</p>
     <Button variant="primary" onClick={onAdd}><Plus size={17}/> {t('Adicionar VPS')}</Button>
   </motion.div>;
 }

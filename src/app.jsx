@@ -22,7 +22,8 @@ import './style.css';
 
 const pages = [['machines', msg('Máquinas'), Server], ['history', msg('Histórico'), HistoryIcon],
   ['integrations', msg('Assistentes'), Waypoints], ['help', msg('Como usar'), BookOpen]];
-const assistants = [['codex', 'Codex', msg('CLI e aplicativo')], ['claude', 'Claude Code', msg('CLI, para todo o seu usuário')], ['desktop', 'Claude Desktop', msg('Sessões neste computador')]];
+const assistants = [['codex', 'Codex', msg('CLI e aplicativo')], ['claude', 'Claude Code', msg('CLI, para todo o seu usuário')], ['desktop', 'Claude Desktop', msg('Sessões neste computador')],
+  ['cursor', 'Cursor', msg('Agente do editor')], ['vscode', 'VS Code', msg('GitHub Copilot no editor e na CLI')], ['gemini', 'Gemini CLI', msg('CLI, para todo o seu usuário')]];
 const states = {
   ready: ['up', msg('Conectado'), msg('Pronto para usar suas VPS.')],
   registered: ['up', msg('Registrado agora'), msg('Feche e abra o assistente para carregar o Rubra.')],
@@ -38,8 +39,10 @@ const prompts = [
 ];
 
 function Assistants({ integrations, checking, onCheck }) {
+  // Assistants that are not installed go to the end of the list.
+  const ordered = assistants.toSorted(([a], [b]) => (integrations[a] === 'missing') - (integrations[b] === 'missing'));
   return <>
-    <ul className="assistants">{assistants.map(([id, name, detail]) => {
+    <ul className="assistants">{ordered.map(([id, name, detail]) => {
       const [tone, label, hint] = states[integrations[id]] ?? ['pending', checking ? msg('Verificando…') : msg('Não verificado'), msg('Use "Verificar" para procurar a instalação.')];
       return <li key={id}><span className={'state ' + tone}/>
         <div><h2>{name}</h2><small>{t(detail)}</small></div>
@@ -57,7 +60,7 @@ function Assistants({ integrations, checking, onCheck }) {
 const guide = [
   [msg('Cadastre a VPS'), msg('Use o IP, o usuário e a senha que o provedor enviou. O Rubra entra uma vez com a senha, instala uma chave SSH exclusiva e testa o acesso. Alguns provedores entregam um arquivo de chave no lugar da senha, e ele também serve.')],
   [msg('Escolha a permissão'), msg('**Consultas** mostra disponibilidade, CPU, memória e disco. **Aprovar** também permite comandos e envios, mas cada um espera a sua resposta no Rubra, que precisa estar aberto. **Total** permite qualquer comando sem perguntar, inclusive apagar dados. Mantenha backups das máquinas liberadas.')],
-  [msg('Abra o assistente'), msg('Confira em Assistentes se o Codex ou o Claude está conectado. Se ele já estava aberto, feche e abra de novo. Depois, peça o que precisa usando o nome da máquina.')],
+  [msg('Abra o assistente'), msg('Confira em Assistentes se o seu assistente está conectado. Se ele já estava aberto, feche e abra de novo. Depois, peça o que precisa usando o nome da máquina.')],
   [msg('Acompanhe o que foi feito'), msg('O Histórico guarda neste computador, cifrados, os comandos e envios pedidos pelos assistentes. O Rubra oculta as senhas e os tokens que reconhece.')],
   [msg('Confira a identidade'), msg('O Rubra memoriza a identidade do servidor na primeira conexão e bloqueia o acesso se ela mudar. Ao editar uma máquina, compare o código com o do painel do provedor.')]
 ];
@@ -130,7 +133,7 @@ function App() {
   }, [events]);
   useEffect(() => {
     request('integrationStatus').then(setIntegrations)
-      .catch(() => setIntegrations({ codex: 'error', claude: 'error', desktop: 'error' })).finally(() => setChecking(null));
+      .catch(() => setIntegrations(Object.fromEntries(assistants.map(([id]) => [id, 'error'])))).finally(() => setChecking(null));
   }, []);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
