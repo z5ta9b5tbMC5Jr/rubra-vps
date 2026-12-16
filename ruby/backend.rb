@@ -168,7 +168,7 @@ def serve(machines)
         versions = %w[2025-11-25 2025-06-18 2025-03-26 2024-11-05]
         version = params['protocolVersion']
         result = { protocolVersion: versions.include?(version) ? version : versions.first,
-                   capabilities: { tools: {} }, serverInfo: { name: 'rubra-vps', version: '0.3.0' } }
+                   capabilities: { tools: {} }, serverInfo: { name: 'rubra-vps', version: '0.3.1' } }
       when 'ping'
         result = {}
       when 'tools/list'

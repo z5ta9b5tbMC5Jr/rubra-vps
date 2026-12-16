@@ -23,7 +23,8 @@
 |---|---|
 | Não instalado (not installed) | Install the assistant and click **Verificar** (Check) |
 | Registrado agora (just registered) | Quit the assistant completely and open it again |
-| Configuração diferente (different configuration) | A `rubra-vps` entry already points to another folder, which is common after changing the installation location. [Remove the entry](usage.md#uninstall) and click **Verificar** |
+| Configuração diferente (different configuration) | A customized `rubra-vps` entry, or one from another program, already exists. Click **Substituir** (Replace) to use Rubra's configuration. Entries from another Rubra installation are updated automatically |
+| Desativado no assistente (disabled in the assistant) | Enable `rubra-vps` in the assistant's settings |
 | Falhou (failed) | Check that the assistant's configuration file is valid and that you can write to it |
 
 **The assistant does not see the machine:** its permission must be **Consultas** (Queries) or **Total** (Full), and its setup must be complete.

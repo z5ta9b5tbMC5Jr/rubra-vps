@@ -1,6 +1,6 @@
 {
   "name": "rubra-vps",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "license": "MIT",
   "main": "electron/main.cjs",
@@ -8,7 +8,7 @@
     "build": "vite build && node scripts/licenses.cjs",
     "start": "npm run build && electron .",
     "release:win": "npm run build && bundle exec ruby ruby/stage_runtime.rb && electron-builder --win nsis --x64",
-    "test": "ruby test/backend_test.rb"
+    "test": "node --test test/integrations.test.cjs && ruby test/backend_test.rb"
   },
   "dependencies": {
     "@fontsource-variable/schibsted-grotesk": "^5.3.1",

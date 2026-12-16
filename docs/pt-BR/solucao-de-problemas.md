@@ -23,7 +23,8 @@
 |---|---|
 | Não instalado | Instale o assistente e clique em **Verificar** |
 | Registrado agora | Feche o assistente por completo e abra de novo |
-| Configuração diferente | Já existe um `rubra-vps` apontando para outra pasta, o que é comum após mudar o local da instalação. [Remova a entrada](como-usar.md#desinstalar) e clique em **Verificar** |
+| Configuração diferente | Já existe um `rubra-vps` personalizado ou de outro programa. Clique em **Substituir** para usar a configuração do Rubra. Entradas de outra instalação do Rubra são atualizadas sozinhas |
+| Desativado no assistente | Ative o `rubra-vps` nas configurações do assistente |
 | Falhou | Confira se o arquivo de configuração do assistente é válido e se você pode gravá-lo |
 
 **O assistente não vê a máquina:** a permissão precisa ser **Consultas** ou **Total**, e o cadastro não pode estar pendente.

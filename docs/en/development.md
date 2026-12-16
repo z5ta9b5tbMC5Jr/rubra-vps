@@ -44,7 +44,7 @@ Rules to preserve:
 
 - secrets do not return to the interface, go into process arguments or appear in MCP responses;
 - the saved password and the remembered identity are never used with another address;
-- assistant configurations that differ are not overwritten.
+- MCP entries that are customized or belong to other programs are replaced only at the user's request.
 
 ## Tests
 

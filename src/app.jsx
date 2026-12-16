@@ -24,7 +24,8 @@ const states = {
   ready: ['up', 'Conectado', 'Pronto para usar suas VPS.'],
   registered: ['up', 'Registrado agora', 'Feche e abra o assistente para carregar o Rubra.'],
   missing: ['pending', 'Não instalado', 'Instale o assistente e verifique de novo.'],
-  conflict: ['down', 'Configuração diferente', 'Já existe um "rubra-vps" apontando para outro lugar. Remova essa entrada e verifique de novo.'],
+  disabled: ['pending', 'Desativado no assistente', 'Ative o "rubra-vps" nas configurações do assistente.'],
+  conflict: ['down', 'Configuração diferente', 'Já existe um "rubra-vps" alterado ou de outro programa. O Rubra pode substituir essa entrada.'],
   error: ['down', 'Falhou', 'Não foi possível ler ou gravar a configuração do assistente.']
 };
 const prompts = [
@@ -40,8 +41,8 @@ function Assistants({ integrations, checking, onCheck }) {
       return <li key={id}><span className={'state ' + tone}/>
         <div><h2>{name}</h2><small>{detail}</small></div>
         <div className="assistant-state" role="status"><strong className={tone}>{label}</strong><small>{hint}</small></div>
-        {!['ready', 'registered'].includes(integrations[id]) && <Button disabled={!!checking} onClick={() => onCheck(id)}>
-          {checking === id ? <Spinner/> : 'Verificar'}</Button>}
+        {!['ready', 'registered'].includes(integrations[id]) && <Button disabled={!!checking} onClick={() => onCheck(id, integrations[id] === 'conflict')}>
+          {checking === id ? <Spinner/> : integrations[id] === 'conflict' ? 'Substituir' : 'Verificar'}</Button>}
       </li>;
     })}</ul>
     <section className="prompts"><h2>Experimente pedir</h2>
@@ -133,10 +134,10 @@ function App() {
     }
   }
 
-  async function check(id) {
-    setChecking(id ?? 'all');
+  async function check(client, force) {
+    setChecking(client ?? 'all');
     try {
-      const result = await request('integrate', id);
+      const result = await request('integrate', { client, force });
       setIntegrations(current => ({ ...current, ...result }));
     } catch (error) {
       notify(error.message, true);

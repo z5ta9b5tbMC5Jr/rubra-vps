@@ -6,8 +6,8 @@
  * @license MIT
  */
 const { execFile } = require('node:child_process');
-const { promisify } = require('node:util');
-const { delimiter, dirname, isAbsolute, join, resolve } = require('node:path');
+const { isDeepStrictEqual, promisify } = require('node:util');
+const { basename, delimiter, dirname, isAbsolute, join, resolve } = require('node:path');
 const { stat, readFile, writeFile, mkdir, rename, unlink } = require('node:fs/promises');
 const { randomUUID } = require('node:crypto');
 
@@ -118,21 +118,57 @@ async function writeConfig(path, original, next) {
 }
 
 function matches(config, entry) {
-  return config?.command === entry.command && JSON.stringify(config.args) === JSON.stringify(entry.args) &&
-    config.enabled !== false && Object.keys(config.env ?? {}).length === 0 &&
-    !config.disabled_tools?.length && !config.enabled_tools && !config.cwd;
+  return config?.command === entry.command && JSON.stringify(config.args) === JSON.stringify(entry.args);
 }
 
-async function configure(client, context, entry) {
+// Another copy of Rubra wrote this entry, for example one run from source or installed in another folder.
+function stale(config) {
+  const { command, args, type, env, ...custom } = object(config) ? config : {};
+  const file = path => typeof path === 'string' ? basename(path.replaceAll('\\', '/')).toLowerCase() : '';
+  return ['ruby', 'ruby.exe'].includes(file(command)) && Array.isArray(args) && args.length === 3 &&
+    file(args[0]) === 'backend.rb' && args[1] === 'mcp' &&
+    Object.keys(env ?? {}).length === 0 && Object.keys(custom).length === 0;
+}
+
+// Returns the final state, or null when the entry must be written.
+function inspect(servers, entry, force, disabled = false) {
+  if (!Object.hasOwn(servers ?? {}, SERVER)) return null;
+  const current = servers[SERVER];
+  if (matches(current, entry)) return disabled || current.enabled === false ? 'disabled' : 'ready';
+  return force || stale(current) ? null : 'conflict';
+}
+
+function replaceToml(original, entry, { parse, stringify }) {
+  const lines = original.split('\n');
+  const kept = [];
+  let skipping = false;
+  for (const line of lines) {
+    if (/^\s*\[/.test(line)) skipping = /^\s*\[\s*mcp_servers\s*\.\s*["']?rubra-vps["']?\s*[.\]]/.test(line);
+    if (!skipping) kept.push(line);
+  }
+  const next = kept.join('\n').trimEnd() + '\n\n' + stringify({ mcp_servers: { [SERVER]: entry } });
+  const rest = text => {
+    const config = parse(text);
+    if (config.mcp_servers) delete config.mcp_servers[SERVER];
+    if (!Object.keys(config.mcp_servers ?? {}).length) delete config.mcp_servers;
+    return config;
+  };
+  // Never write a file in which anything besides this entry changed.
+  if (!matches(parse(next).mcp_servers?.[SERVER], entry) || !isDeepStrictEqual(rest(original), rest(next))) {
+    throw new Error('Invalid MCP configuration');
+  }
+  return next;
+}
+
+async function configure(client, context, entry, force) {
   const { home, roaming, local } = context;
   if (client === 'desktop') {
     const path = await claudeDesktop(home, roaming, local);
     if (!path) return 'missing';
     const original = await readOptional(path);
     const config = jsonConfig(original, 'mcpServers');
-    if (Object.hasOwn(config.mcpServers ?? {}, SERVER)) {
-      return matches(config.mcpServers[SERVER], entry) ? 'ready' : 'conflict';
-    }
+    const state = inspect(config.mcpServers, entry, force);
+    if (state) return state;
     config.mcpServers = { ...config.mcpServers, [SERVER]: entry };
     await writeConfig(path, original, JSON.stringify(config, null, 2) + '\n');
     return 'registered';
@@ -150,10 +186,10 @@ async function configure(client, context, entry) {
   if (client === 'claude') {
     const directory = resolve(home, process.env.CLAUDE_CONFIG_DIR || '.');
     const config = jsonConfig(await readOptional(join(directory, '.claude.json')), 'mcpServers');
-    if (Object.hasOwn(config.mcpServers ?? {}, SERVER)) {
-      const disabled = Array.isArray(config.disabledMcpServers) && config.disabledMcpServers.includes(SERVER);
-      return !disabled && matches(config.mcpServers[SERVER], entry) ? 'ready' : 'conflict';
-    }
+    const disabled = Array.isArray(config.disabledMcpServers) && config.disabledMcpServers.includes(SERVER);
+    const state = inspect(config.mcpServers, entry, force, disabled);
+    if (state) return state;
+    if (Object.hasOwn(config.mcpServers ?? {}, SERVER)) await run(['mcp', 'remove', '--scope', 'user', SERVER]);
     await run(['mcp', 'add', '--scope', 'user', '--transport', 'stdio', SERVER, '--', entry.command, ...entry.args]);
     const updated = jsonConfig(await readOptional(join(directory, '.claude.json')), 'mcpServers');
     if (!matches(updated.mcpServers?.[SERVER], entry)) throw new Error('MCP registration could not be verified');
@@ -165,26 +201,23 @@ async function configure(client, context, entry) {
   const original = await readOptional(path);
   const config = parse(original ?? '');
   if ('mcp_servers' in config && !object(config.mcp_servers)) return 'conflict';
-  if (Object.hasOwn(config.mcp_servers ?? {}, SERVER)) {
-    return matches(config.mcp_servers[SERVER], entry) ? 'ready' : 'conflict';
-  }
+  const state = inspect(config.mcp_servers, entry, force);
+  if (state) return state;
   if (command) {
     await run(['mcp', 'add', SERVER, '--', entry.command, ...entry.args]);
   } else {
-    const next = (original ?? '') + '\n' + stringify({ mcp_servers: { [SERVER]: entry } });
-    if (!matches(parse(next).mcp_servers[SERVER], entry)) throw new Error('Invalid MCP configuration');
-    await writeConfig(path, original, next);
+    await writeConfig(path, original, replaceToml(original ?? '', entry, { parse, stringify }));
   }
   const updated = parse(await readFile(path, 'utf8'));
   if (!matches(updated.mcp_servers?.[SERVER], entry)) throw new Error('MCP registration could not be verified');
   return 'registered';
 }
 
-async function prepareIntegrations(context, entry, client) {
+async function prepareIntegrations(context, entry, client, force = false) {
   const clients = client === undefined ? CLIENTS : CLIENTS.filter(id => id === client);
   const results = await Promise.all(clients.map(async id => {
     try {
-      return [id, await configure(id, context, entry)];
+      return [id, await configure(id, context, entry, force)];
     } catch {
       return [id, 'error'];
     }

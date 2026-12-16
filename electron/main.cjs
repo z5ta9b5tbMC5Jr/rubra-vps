@@ -66,7 +66,7 @@ function serialized(callback) {
 
 let automaticPreparation;
 
-async function prepare(client) {
+async function prepare({ client, force } = {}) {
   const command = await rubyPath();
   const context = {
     home: app.getPath('home'),
@@ -75,7 +75,7 @@ async function prepare(client) {
   };
   const entry = { command, args: [backend, 'mcp', app.getPath('userData')] };
   await ruby('list');
-  return prepareIntegrations(context, entry, client);
+  return prepareIntegrations(context, entry, client, force === true);
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -119,7 +119,7 @@ if (!app.requestSingleInstanceLock()) {
       automaticPreparation.catch(() => {});
     }
     handle('integration-status', () => automaticPreparation ?? {});
-    handle('integrate', (client) => serialized(() => prepare(client)));
+    handle('integrate', (options) => serialized(() => prepare(options)));
     window.once('ready-to-show', () => window.show());
     await window.loadFile(page);
   }).catch(error => {

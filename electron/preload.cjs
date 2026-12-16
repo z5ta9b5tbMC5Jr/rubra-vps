@@ -18,6 +18,6 @@ contextBridge.exposeInMainWorld('rubra', {
   },
   copy: (text) => ipcRenderer.invoke('copy', text),
   probe: (id) => ipcRenderer.invoke('probe', id),
-  integrate: (client) => ipcRenderer.invoke('integrate', client),
+  integrate: (options) => ipcRenderer.invoke('integrate', options),
   integrationStatus: () => ipcRenderer.invoke('integration-status')
 });

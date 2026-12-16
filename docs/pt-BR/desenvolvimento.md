@@ -44,7 +44,7 @@ Regras a preservar:
 
 - segredos não voltam para a interface, não entram em argumentos de processo e não aparecem em respostas MCP;
 - a senha salva e a identidade memorizada nunca são usadas em outro endereço;
-- configurações de assistentes que divergem não são sobrescritas.
+- entradas MCP personalizadas ou de outros programas só são substituídas a pedido do usuário.
 
 ## Testes
 
