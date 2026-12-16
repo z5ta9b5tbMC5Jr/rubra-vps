@@ -17,7 +17,8 @@ const { setTimeout: sleep } = require('node:timers/promises');
 if (!process.env.CI) throw new Error('This test replaces the installed Rubra VPS. Run it only in CI.');
 
 const [current, next] = process.argv.slice(2);
-const target = join(tmpdir(), 'rubra-installed');
+// The installer compares process paths with this one, so it cannot be a short 8.3 path like tmpdir() in CI.
+const target = join(process.env.LOCALAPPDATA, 'Programs', 'Rubra VPS');
 const program = join(target, 'Rubra VPS.exe');
 const setup = readdirSync(current).find(name => /^Rubra-VPS-Setup-.*\.exe$/.test(name));
 
@@ -79,6 +80,7 @@ async function evaluate(expression) {
   console.log(`Updated from ${before} to ${installed()}`);
   process.exit(0);
 })().catch(error => {
-  console.error(error);
+  console.error(error, existsSync(program) && installed());
+  console.error(powershell("Get-CimInstance Win32_Process | Where-Object Path -match 'rubra|ruby|setup' | Format-List ProcessId, Path, CommandLine"));
   process.exit(1);
 });
