@@ -26,14 +26,17 @@ async function until(description, attempt, seconds = 180) {
   const limit = Date.now() + seconds * 1000;
   while (Date.now() < limit) {
     const value = await Promise.resolve().then(attempt).catch(() => null);
-    if (value) return value;
+    if (value) {
+      console.log('Done: ' + description);
+      return value;
+    }
     await sleep(1000);
   }
   throw new Error('Timed out: ' + description);
 }
 
-const powershell = command => execFileSync('powershell', ['-NoProfile', '-Command', command], { encoding: 'utf8' }).trim();
-const installed = () => powershell(`(Get-Item '${program}').VersionInfo.ProductVersion`);
+const powershell = command => execFileSync('powershell', ['-NoProfile', '-Command', command], { encoding: 'utf8', timeout: 60000 }).trim();
+const installed = () => existsSync(program) ? powershell(`(Get-Item '${program}').VersionInfo.ProductVersion`) : '';
 
 async function evaluate(expression) {
   const pages = await (await fetch('http://127.0.0.1:9333/json')).json();
@@ -66,21 +69,20 @@ async function evaluate(expression) {
   const backend = join(target, 'resources', 'rubra-backend', 'backend.rb');
   const data = mkdtempSync(join(tmpdir(), 'rubra-data-'));
   const assistant = spawn(ruby, [backend, 'mcp', data], { stdio: ['pipe', 'ignore', 'inherit'] });
-  const released = new Promise(resolve => assistant.on('exit', resolve));
   assistant.stdin.on('error', () => {});
 
   spawn(program, ['--remote-debugging-port=9333'], { detached: true, stdio: 'ignore' }).unref();
   await until('update offer', () => evaluate('!!document.querySelector(".update button:not(:disabled)")'));
   await evaluate('document.querySelector(".update button").click()');
   await until('new version', () => installed().startsWith('99.0.0'));
-  await released;
+  await until('assistant process to close', () => assistant.exitCode !== null || assistant.signalCode !== null, 30);
   await until('application restart', () => Number(powershell(`@(Get-Process | Where-Object Path -eq '${program}').Count`)) > 0);
   assert.notEqual(installed(), before);
-  assert.deepEqual(JSON.parse(execFileSync(ruby, [backend, 'list', data], { input: 'null', encoding: 'utf8' })), { value: [] });
+  assert.deepEqual(JSON.parse(execFileSync(ruby, [backend, 'list', data], { input: 'null', encoding: 'utf8', timeout: 60000 })), { value: [] });
   console.log(`Updated from ${before} to ${installed()}`);
   process.exit(0);
 })().catch(error => {
-  console.error(error, existsSync(program) && installed());
+  console.error(error, installed());
   console.error(powershell("Get-CimInstance Win32_Process | Where-Object Path -match 'rubra|ruby|setup' | Format-List ProcessId, Path, CommandLine"));
   process.exit(1);
 });
