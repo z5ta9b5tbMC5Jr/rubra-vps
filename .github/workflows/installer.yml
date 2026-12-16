@@ -33,6 +33,7 @@ jobs:
         shell: bash
         run: RUBRA_TEST_RUBY="$(pwd -W)/release/win-unpacked/resources/ruby-runtime/bin/ruby.exe" npm test
       - name: Build a newer version for the update test
+        shell: bash
         run: npx electron-builder --win nsis --x64 --publish never -c.extraMetadata.version=99.0.0 -c.directories.output=release-next
       - name: Update an installed copy
         timeout-minutes: 10
