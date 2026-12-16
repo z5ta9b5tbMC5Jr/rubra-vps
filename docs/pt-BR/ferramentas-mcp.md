@@ -8,12 +8,13 @@ O servidor `rubra-vps` usa a entrada e a saída padrão. O assistente o inicia q
 |---|---|---|
 | `listar_vps` | Consultas | Não |
 | `consultar_vps` | Consultas | Não |
-| `executar_comando` | Total | Sim |
-| `enviar_arquivos` | Total | Sim |
+| `executar_comando` | Aprovar | Sim |
+| `enviar_arquivos` | Aprovar | Sim |
+| `continuar_pedido` | Aprovar | Sim |
 
 ## `listar_vps`
 
-Sem parâmetros. Retorna `id`, `name`, `usuario` e `acesso` (`read` ou `full`) das máquinas autorizadas. O endereço não é informado.
+Sem parâmetros. Retorna `id`, `name`, `usuario` e `acesso` (`read`, `ask` ou `full`) das máquinas autorizadas. O endereço não é informado.
 
 ## `consultar_vps`
 
@@ -55,6 +56,19 @@ Retorna `exit_code`, `stdout` e `stderr`.
 - Ao definir `ignorar`, os padrões iniciais deixam de valer.
 - Arquivos como `.env` **são enviados**, a menos que estejam em `ignorar`.
 - O limite é de 1 GiB por envio, já compactado no caso de pastas.
+
+## `continuar_pedido`
+
+| Parâmetro | Tipo | Descrição |
+|---|---|---|
+| `pedido` | texto | Valor do campo `pedido` de uma resposta anterior |
+
+Só é necessária em máquinas com a permissão **Aprovar** (`ask`). Nelas, `executar_comando` e `enviar_arquivos` esperam até 45 segundos pela resposta do usuário. Se ele aprovar logo, o resultado volta na mesma chamada. Caso contrário, a resposta traz `pedido`, `orientacao` e um `status`:
+
+- `aguardando_aprovacao`: o usuário ainda não respondeu. Chame `continuar_pedido` para seguir aguardando.
+- `aprovado`: chame `continuar_pedido` para executar.
+
+Um pedido aprovado roda uma única vez, com o texto que o usuário viu, e só durante uma chamada do assistente. Ele expira 10 minutos após ser criado. Com o Rubra fechado, a chamada retorna um erro e nada é registrado.
 
 ## Registro manual
 

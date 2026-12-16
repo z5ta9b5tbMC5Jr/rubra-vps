@@ -13,9 +13,17 @@ Nome, endereço, porta, usuário, senha, chave privada, identidade do servidor e
 
 A interface e as ferramentas MCP nunca recebem de volta a senha ou a chave salvas. O app não usa telemetria. O que o assistente consulta segue para o provedor de IA dele, como qualquer conversa.
 
+O histórico fica no mesmo banco, também cifrado. Antes de guardar um comando, o Rubra oculta a senha da máquina e os formatos comuns de senhas, tokens e chaves. Um segredo em formato incomum pode permanecer, então evite colocá-los nos pedidos. Enquanto um pedido espera aprovação, o texto completo fica salvo, cifrado, porque é ele que será executado.
+
 ## O que a cifra não impede
 
-Um programa executado na sua conta pode pedir ao sistema para abrir os mesmos dados. Isso inclui um assistente com acesso livre ao terminal local. As permissões do Rubra limitam o uso **das ferramentas MCP**. Elas não isolam o computador.
+Um programa executado na sua conta pode pedir ao sistema para abrir os mesmos dados. Isso inclui um assistente com acesso livre ao terminal local. As permissões do Rubra limitam o uso **das ferramentas MCP**. Elas não isolam o computador. Esse mesmo programa poderia responder a um pedido de aprovação ou alterar o histórico, então eles servem para acompanhar o assistente, não para conter um programa malicioso.
+
+O nome do assistente em um pedido é o que ele mesmo informa.
+
+## Atualizações
+
+O aplicativo consulta as Releases deste repositório no GitHub por HTTPS. Antes de instalar, confere o arquivo com o hash SHA-512 publicado junto dele. Como o instalador ainda não tem assinatura digital, essa conferência depende da segurança da conta e do repositório no GitHub. A instalação só começa quando você clica em **Atualizar agora**.
 
 ## Acesso total
 
@@ -23,7 +31,7 @@ Um assistente com acesso total tem o mesmo poder do usuário cadastrado na VPS, 
 
 - mantenha backups fora da VPS;
 - deixe ativa a confirmação de ferramentas no assistente;
-- use **Consultas** no dia a dia e libere **Total** quando precisar;
+- use **Consultas** ou **Aprovar** no dia a dia e libere **Total** quando precisar;
 - cadastre um usuário dedicado, com só as permissões necessárias.
 
 ## Identidade do servidor

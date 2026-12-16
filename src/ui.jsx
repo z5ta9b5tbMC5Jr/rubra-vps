@@ -8,19 +8,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, CircleCheck, Copy, LoaderCircle, TriangleAlert, X } from 'lucide-react';
+import { msg, t } from './i18n';
 
 export const ease = [.2, .8, .2, 1];
 export const spring = { type: 'spring', stiffness: 420, damping: 36 };
 
 export const accessLevels = [
-  { value: 'none', label: 'Sem acesso', detail: 'A máquina aparece só aqui no Rubra.' },
-  { value: 'read', label: 'Consultas', detail: 'Ver disponibilidade, CPU, memória e disco.' },
-  { value: 'full', label: 'Total', detail: 'Executar qualquer comando, enviar projetos e fazer deploy.' }
+  { value: 'none', label: msg('Sem acesso'), detail: msg('A máquina aparece só aqui no Rubra.') },
+  { value: 'read', label: msg('Consultas'), long: msg('Somente consultas'), detail: msg('Ver disponibilidade, CPU, memória e disco.') },
+  { value: 'ask', label: msg('Aprovar'), long: msg('Com a minha aprovação'), detail: msg('Cada comando ou envio espera você aprovar aqui no Rubra.') },
+  { value: 'full', label: msg('Total'), long: msg('Acesso total'), detail: msg('Executar qualquer comando, enviar projetos e fazer deploy.') }
 ];
 
 export async function request(method, input) {
   const result = await window.rubra[method](input);
-  if (result.error) throw new Error(result.error);
+  if (result.error) throw new Error(t(result.error));
   return result.value;
 }
 
@@ -43,7 +45,7 @@ export function CopyButton({ text, label }) {
     const timer = setTimeout(() => setCopied(false), 1600);
     return () => clearTimeout(timer);
   }, [copied]);
-  return <IconButton className={'copy' + (copied ? ' copied' : '')} label={copied ? 'Copiado' : label}
+  return <IconButton className={'copy' + (copied ? ' copied' : '')} label={copied ? t('Copiado') : label}
     onClick={() => request('copy', text).then(() => setCopied(true), () => {})}>
     {copied ? <Check size={14}/> : <Copy size={14}/>}
   </IconButton>;
@@ -52,11 +54,11 @@ export function CopyButton({ text, label }) {
 // Native radios keep arrow keys and screen readers working.
 export function AccessControl({ name, value, onChange, disabled }) {
   return <fieldset className="segmented" disabled={disabled}>
-    <legend className="sr-only">Permissão dos assistentes de IA</legend>
-    {accessLevels.map(level => <label key={level.value} title={level.detail}>
+    <legend className="sr-only">{t('Permissão dos assistentes de IA')}</legend>
+    {accessLevels.map(level => <label key={level.value} title={t(level.detail)}>
       <input type="radio" name={name} value={level.value} checked={value === level.value} onChange={() => onChange(level.value)}/>
       {value === level.value && <motion.i className={'segment ' + level.value} layoutId={'segment-' + name} transition={spring}/>}
-      <span>{level.label}</span>
+      <span>{t(level.label)}</span>
     </label>)}
   </fieldset>;
 }
@@ -87,7 +89,7 @@ export function Toast({ toast, onClose }) {
       initial={{ opacity: 0, y: 18, scale: .97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8 }} transition={spring}>
       {toast.error ? <TriangleAlert size={17}/> : <CircleCheck size={17}/>}
       <span>{toast.message}</span>
-      <IconButton label="Fechar aviso" onClick={onClose}><X size={15}/></IconButton>
+      <IconButton label={t('Fechar aviso')} onClick={onClose}><X size={15}/></IconButton>
     </motion.div>}
   </AnimatePresence></div>;
 }

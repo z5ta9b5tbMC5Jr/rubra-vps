@@ -27,15 +27,19 @@ flowchart LR
   Ruby -- SSH --> VPS["VPS"]
 ```
 
-Cada ação da interface inicia um processo Ruby curto. As métricas usam um processo contínuo, ativo enquanto a janela está visível. Cada assistente inicia o próprio processo MCP, que lê as permissões do banco a cada chamada.
+Cada ação da interface inicia um processo Ruby curto. As métricas usam um processo contínuo, ativo enquanto a janela está visível. Outro acompanha os pedidos e o histórico enquanto o app está aberto, e a trava que ele mantém indica aos processos MCP que há alguém para aprovar. Cada assistente inicia o próprio processo MCP, que lê as permissões do banco a cada chamada.
 
 | Caminho | Responsabilidade |
 |---|---|
 | `src/` | Interface, abertura e estilos |
 | `electron/main.cjs`, `preload.cjs` | Janela, IPC e chamada do backend |
+| `src/en.json` | Textos da interface em inglês |
 | `electron/integrations.cjs` | Registro MCP nos assistentes |
+| `electron/updater.cjs` | Busca e instalação de novas versões |
 | `ruby/backend.rb` | Linha de comando e servidor MCP |
 | `ruby/machines.rb` | Cadastros e migração da versão 0.1 |
+| `ruby/gateway.rb` | Permissões e aprovação dos pedidos MCP |
+| `ruby/history.rb` | Histórico, ocultação de segredos e fila de pedidos |
 | `ruby/remote.rb` | Chaves, conexão, comandos e envios |
 | `ruby/metrics.rb` | Métricas em tempo real |
 | `ruby/vault.rb` | Cifra dos dados |
@@ -55,6 +59,12 @@ npm test
 
 Os testes iniciam um servidor SSH descartável em `127.0.0.1` e exercitam o backend real, com dados temporários. No Windows, usam o `sh` do Git ou do Devkit. Se ele não for encontrado, defina `RUBRA_TEST_SH`. Para testar outro Ruby, defina `RUBRA_TEST_RUBY`.
 
+`test/update.cjs` instala uma versão, atualiza para outra e confere o resultado. Ele substitui o Rubra instalado, por isso só roda no CI.
+
+## Traduzir a interface
+
+Os textos ficam em português no código, dentro de `t('...')` ou `msg('...')`, e a versão em inglês fica em `src/en.json`. As mensagens de erro do backend usam o mesmo arquivo. O teste falha se algum texto não tiver tradução.
+
 ## Gerar o instalador
 
 No Windows x64:
@@ -70,7 +80,7 @@ O arquivo aparece em `release/`.
 | Workflow | Quando roda | O que faz |
 |---|---|---|
 | `ci.yml` | Push na `main` e pull requests | Testa no Windows e no Linux e gera o instalador |
-| `installer.yml` | Chamado pelos outros ou manualmente | Gera o instalador e o testa com o Ruby incluído |
+| `installer.yml` | Chamado pelos outros ou manualmente | Gera o instalador, testa com o Ruby incluído e testa a atualização |
 | `release.yml` | Tag `v*` | Gera, atesta a origem e publica a release |
 
 Para publicar uma versão:
@@ -84,6 +94,8 @@ Para publicar uma versão:
 git tag v<versão>
 git push origin v<versão>
 ```
+
+A release inclui `latest.yml` e o arquivo `.blockmap`, usados pela atualização do app. Não os remova.
 
 A publicação para se a tag, o `package.json` e o changelog não combinarem.
 

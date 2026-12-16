@@ -8,23 +8,24 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Eye, EyeOff, FileKey2, Trash2, TriangleAlert, X } from 'lucide-react';
+import { msg, t } from './i18n';
 import { accessLevels, Button, ease, IconButton, request, Spinner } from './ui';
 
 const blank = { name: '', host: '', user: 'root', port: 22, access: 'read', password: '', key: '' };
 const steps = [
-  ['connect', 'Entrando na VPS'],
-  ['install', 'Instalando a chave exclusiva'],
-  ['verify', 'Testando o acesso com a chave'],
-  ['store', 'Cifrando e salvando os dados']
+  ['connect', msg('Entrando na VPS')],
+  ['install', msg('Instalando a chave exclusiva')],
+  ['verify', msg('Testando o acesso com a chave')],
+  ['store', msg('Cifrando e salvando os dados')]
 ];
 
 function Progress({ host, step }) {
   const current = steps.findIndex(([id]) => id === step);
   return <motion.div className="progress" key="progress" role="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-    <h3>Configurando {host}</h3>
+    <h3>{t('Configurando {host}', { host })}</h3>
     <ol>{steps.map(([id, label], index) => <li key={id} className={index < current ? 'done' : index === current ? 'current' : ''}>
-      <span>{index < current ? <Check size={14}/> : index === current ? <Spinner size={14}/> : null}</span>{label}</li>)}</ol>
-    <p>Isso costuma levar alguns segundos.</p>
+      <span>{index < current ? <Check size={14}/> : index === current ? <Spinner size={14}/> : null}</span>{t(label)}</li>)}</ol>
+    <p>{t('Isso costuma levar alguns segundos.')}</p>
   </motion.div>;
 }
 
@@ -79,7 +80,7 @@ function Form({ machine, onClose, onSaved, onRemoved, onBusy }) {
     const file = event.target.files[0];
     if (!file) return;
     if (file.size > 65536) {
-      setError('O arquivo escolhido é grande demais para ser uma chave SSH.');
+      setError(t('O arquivo escolhido é grande demais para ser uma chave SSH.'));
       return;
     }
     setKeyName(file.name);
@@ -88,49 +89,49 @@ function Form({ machine, onClose, onSaved, onRemoved, onBusy }) {
 
   return <motion.form className="drawer" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
     transition={{ duration: .38, ease }} onSubmit={submit}>
-    <header><h2 id="editor-title">{machine ? 'Editar máquina' : 'Nova máquina'}</h2>
-      <IconButton label="Fechar" disabled={!!operation} onClick={onClose}><X size={18}/></IconButton></header>
+    <header><h2 id="editor-title">{machine ? t('Editar máquina') : t('Nova máquina')}</h2>
+      <IconButton label={t('Fechar')} disabled={!!operation} onClick={onClose}><X size={18}/></IconButton></header>
     <div className="drawer-body" ref={body}>
       <AnimatePresence>{step && <Progress host={profile.host} step={step}/>}</AnimatePresence>
       <div className="fields" inert={!!operation} data-hidden={!!step}>
         {error && <div className="form-error" role="alert"><TriangleAlert size={17}/><span>{error}</span></div>}
-        <label>Nome<input ref={nameInput} required maxLength={60} placeholder="Produção" {...input('name')}/></label>
-        <div className="pair"><label>IP ou domínio<input className="mono" required maxLength={253} placeholder="203.0.113.10" {...input('host')}/></label>
-          <label>Porta<input className="mono" required type="number" min="1" max="65535" {...input('port')}/></label></div>
-        <label>Usuário<input className="mono" required maxLength={32} placeholder="root" {...input('user')}/></label>
+        <label>{t('Nome')}<input ref={nameInput} required maxLength={60} placeholder={t('Produção')} {...input('name')}/></label>
+        <div className="pair"><label>{t('IP ou domínio')}<input className="mono" required maxLength={253} placeholder="203.0.113.10" {...input('host')}/></label>
+          <label>{t('Porta')}<input className="mono" required type="number" min="1" max="65535" {...input('port')}/></label></div>
+        <label>{t('Usuário')}<input className="mono" required maxLength={32} placeholder="root" {...input('user')}/></label>
 
         <div className="credential">
-          {method === 'password' ? <label>Senha
+          {method === 'password' ? <label>{t('Senha')}
             <span className="password"><input type={visible ? 'text' : 'password'} {...input('password')}
-              placeholder={machine?.hasPassword && !moved ? 'Salva. Preencha só para trocar' : machine?.configured && !moved ? 'Opcional, a chave já está configurada' : 'A que o provedor enviou'}/>
-              <IconButton label={visible ? 'Ocultar senha' : 'Mostrar senha'} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={16}/> : <Eye size={16}/>}</IconButton></span>
-          </label> : <label className="file">Arquivo de chave
-            <span><FileKey2 size={18}/>{keyName || 'Escolher arquivo .pem ou id_ed25519'}</span>
+              placeholder={machine?.hasPassword && !moved ? t('Salva. Preencha só para trocar') : machine?.configured && !moved ? t('Opcional, a chave já está configurada') : t('A que o provedor enviou')}/>
+              <IconButton label={visible ? t('Ocultar senha') : t('Mostrar senha')} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={16}/> : <Eye size={16}/>}</IconButton></span>
+          </label> : <label className="file">{t('Arquivo de chave')}
+            <span><FileKey2 size={18}/>{keyName || t('Escolher arquivo .pem ou id_ed25519')}</span>
             <input type="file" onChange={chooseKey}/></label>}
           <button type="button" className="link" onClick={() => setMethod(method === 'password' ? 'key' : 'password')}>
-            {method === 'password' ? 'Meu provedor usa arquivo de chave' : 'Usar senha'}</button>
+            {method === 'password' ? t('Meu provedor usa arquivo de chave') : t('Usar senha')}</button>
         </div>
 
-        <fieldset className="choices"><legend>O que a IA pode fazer nesta máquina</legend>
+        <fieldset className="choices"><legend>{t('O que a IA pode fazer nesta máquina')}</legend>
           {accessLevels.map(level => <label key={level.value}>
             <input type="radio" name="access" value={level.value} checked={profile.access === level.value} onChange={() => field('access', level.value)}/>
-            <span><strong>{level.value === 'full' ? 'Acesso total' : level.value === 'read' ? 'Somente consultas' : level.label}</strong>{level.detail}</span></label>)}
+            <span><strong>{t(level.long ?? level.label)}</strong>{t(level.detail)}</span></label>)}
         </fieldset>
-        {machine?.fingerprint && <div className="fingerprint">Identidade do servidor<code>{machine.fingerprint}</code></div>}
+        {machine?.fingerprint && <div className="fingerprint">{t('Identidade do servidor')}<code>{machine.fingerprint}</code></div>}
       </div>
     </div>
     {/* Keys stop a clicked button from turning into the submit button during the same click. */}
     <footer>{confirming ? <>
-      <p>Também apaga a chave na VPS.</p>
-      <Button key="cancel" autoFocus disabled={!!operation} onClick={() => setConfirming(false)}>Cancelar</Button>
+      <p>{t('Também apaga a chave na VPS.')}</p>
+      <Button key="cancel" autoFocus disabled={!!operation} onClick={() => setConfirming(false)}>{t('Cancelar')}</Button>
       <Button key="confirm" variant="danger" disabled={!!operation} onClick={() => perform('remove', async () => {
         const { revoked } = await request('remove', machine.id);
         await onRemoved(machine, revoked);
-      })}>{operation === 'remove' ? <><Spinner/> Removendo…</> : 'Remover máquina'}</Button>
+      })}>{operation === 'remove' ? <><Spinner/> {t('Removendo…')}</> : t('Remover máquina')}</Button>
     </> : <>
-      {machine && <Button key="remove" variant="quiet" disabled={!!operation} onClick={() => setConfirming(true)}><Trash2 size={15}/> Remover</Button>}
+      {machine && <Button key="remove" variant="quiet" disabled={!!operation} onClick={() => setConfirming(true)}><Trash2 size={15}/> {t('Remover')}</Button>}
       <Button key="submit" variant="primary" type="submit" disabled={!!operation}>
-        {operation === 'save' ? <><Spinner/> {step ? 'Conectando…' : 'Salvando…'}</> : connecting ? 'Conectar e salvar' : 'Salvar'}</Button>
+        {operation === 'save' ? <><Spinner/> {step ? t('Conectando…') : t('Salvando…')}</> : connecting ? t('Conectar e salvar') : t('Salvar')}</Button>
     </>}</footer>
   </motion.form>;
 }

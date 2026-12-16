@@ -5,13 +5,14 @@
  * @copyright 2026 Bypass-dev
  * @license MIT
  */
-const { app, BrowserWindow, clipboard, ipcMain } = require('electron');
+const { app, BrowserWindow, clipboard, ipcMain, Notification } = require('electron');
 const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const { join } = require('node:path');
 const { createInterface } = require('node:readline');
 const { pathToFileURL } = require('node:url');
 const { prepareIntegrations } = require('./integrations.cjs');
+const { createUpdater } = require('./updater.cjs');
 
 const run = promisify(execFile);
 const page = join(__dirname, '../dist/index.html');
@@ -65,11 +66,10 @@ function serialized(callback) {
   return operation;
 }
 
-// Runs the metrics process while the window is visible and restarts it if it stops.
-function createMonitor(window) {
+// Runs a backend action that prints one JSON value per line, and restarts it if it stops.
+function createStream(action, deliver) {
   let child;
   let timer;
-  let wanted = false;
   let generation = 0;
   function stop() {
     generation += 1;
@@ -79,24 +79,47 @@ function createMonitor(window) {
   }
   async function start() {
     stop();
-    if (!wanted || window.isDestroyed() || window.isMinimized()) return;
     const current = generation;
     const retry = () => { if (current === generation) timer = setTimeout(start, 5000); };
     const executable = await rubyPath().catch(() => null);
     if (current !== generation) return;
     if (!executable) return retry();
-    child = spawn(executable, [backend, 'watch', app.getPath('userData')], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+    child = spawn(executable, [backend, action, app.getPath('userData')], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
     child.stdin.on('error', () => {});
     child.on('error', retry);
     child.on('exit', retry);
     createInterface({ input: child.stdout }).on('line', line => {
-      if (current === generation && !window.isDestroyed()) window.webContents.send('metrics', JSON.parse(line));
+      if (current === generation) deliver(JSON.parse(line));
     });
   }
-  window.on('minimize', stop);
-  window.on('restore', start);
-  window.on('closed', stop);
-  return active => { wanted = active === true; return start(); };
+  return { start, stop };
+}
+
+// Metrics only run while the window is visible.
+function createMonitor(window, send) {
+  const metrics = createStream('watch', value => send('metrics', value));
+  let wanted = false;
+  const update = () => wanted && !window.isDestroyed() && !window.isMinimized() ? metrics.start() : metrics.stop();
+  window.on('minimize', metrics.stop);
+  window.on('restore', update);
+  window.on('closed', metrics.stop);
+  return active => { wanted = active === true; return update(); };
+}
+
+function reveal(window) {
+  if (window.isDestroyed()) return;
+  if (window.isMinimized()) window.restore();
+  window.focus();
+}
+
+// Calls the user back when a request arrives while they are in another program.
+function callAttention(window, { title, body }) {
+  if (window.isFocused()) return;
+  window.flashFrame(true);
+  if (!Notification.isSupported()) return;
+  const notification = new Notification({ title: String(title), body: String(body) });
+  notification.on('click', () => reveal(window));
+  notification.show();
 }
 
 let automaticPreparation;
@@ -118,9 +141,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', () => {
     const window = BrowserWindow.getAllWindows()[0];
-    if (!window) return;
-    if (window.isMinimized()) window.restore();
-    window.focus();
+    if (window) reveal(window);
   });
   app.whenReady().then(async () => {
     if (process.platform === 'win32') app.setAppUserModelId('org.rubravps.desktop');
@@ -143,12 +164,22 @@ if (!app.requestSingleInstanceLock()) {
       return true;
     });
     handle('list', () => ruby('list'));
-    const monitor = createMonitor(window);
+    const send = (channel, value) => { if (!window.isDestroyed()) window.webContents.send(channel, value); };
+    const monitor = createMonitor(window, send);
+    // Stays on while minimized: assistants may only ask for approval while the app is open.
+    const inbox = createStream('inbox', value => send('events', value));
+    window.on('closed', inbox.stop);
+    window.on('focus', () => window.flashFrame(false));
+    handle('follow-events', async () => { await inbox.start(); return true; });
+    handle('decide', (answer) => ruby('decide', answer));
+    handle('clear-history', () => ruby('clear-history'));
+    handle('attention', (message) => { callAttention(window, message); return true; });
+    const updater = createUpdater(app, value => send('update', value));
+    handle('update-status', () => updater.status());
+    handle('install-update', () => { updater.install(); return true; });
     handle('watch', async (active) => { await monitor(active); return true; });
     handle('remove', (id) => serialized(() => ruby('remove', id)));
-    handle('save', (profile) => serialized(() => ruby('save', profile, step => {
-      if (!window.isDestroyed()) window.webContents.send('progress', step);
-    })));
+    handle('save', (profile) => serialized(() => ruby('save', profile, step => send('progress', step))));
     handle('copy', (text) => { clipboard.writeText(String(text)); return true; });
     if (app.isPackaged) {
       automaticPreparation = serialized(() => prepare());

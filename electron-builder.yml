@@ -7,8 +7,11 @@
 appId: org.rubravps.desktop
 productName: Rubra VPS
 copyright: Copyright © 2026 Bypass-dev
-# The workflow publishes releases; the builder only creates files.
-publish: null
+# Tells installed copies where to look for updates. The workflow uploads the files.
+publish:
+  provider: github
+  owner: z5ta9b5tbMC5Jr
+  repo: rubra-vps
 directories:
   output: release
 files:

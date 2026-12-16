@@ -7,3 +7,4 @@ vendor/
 *.log
 *.sqlite3
 master.key
+release-next/

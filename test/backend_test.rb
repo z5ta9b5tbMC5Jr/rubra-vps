@@ -83,6 +83,48 @@ class BackendTest < Minitest::Test
     result['isError'] ? text : JSON.parse(text)
   end
 
+  # Keeps one MCP process open, like an assistant does.
+  def assistant(name = 'claude-code')
+    process = IO.popen([RUBY, BACKEND, 'mcp', @data], 'r+', encoding: 'UTF-8')
+    ask = lambda do |method, params|
+      process.puts JSON.generate(jsonrpc: '2.0', id: 1, method: method, params: params)
+      JSON.parse(process.gets).fetch('result')
+    end
+    ask.call('initialize', { clientInfo: { name: name } })
+    yield(lambda do |tool, arguments|
+      result = ask.call('tools/call', { name: tool, arguments: arguments })
+      text = result['content'][0]['text']
+      result['isError'] ? text : JSON.parse(text)
+    end)
+  ensure
+    process.close
+  end
+
+  # Stands in for the open app: yields a function that waits for a matching event.
+  def inbox
+    process = IO.popen([RUBY, BACKEND, 'inbox', @data], 'r+', encoding: 'UTF-8')
+    process.gets
+    yield(lambda do |status|
+      Timeout.timeout(20) do
+        loop do
+          event = JSON.parse(process.gets).find { |entry| entry['status'] == status }
+          break event if event
+        end
+      end
+    end)
+  ensure
+    process.close
+  end
+
+  def events
+    found = nil
+    process = IO.popen([RUBY, BACKEND, 'inbox', @data], 'r+', encoding: 'UTF-8')
+    found = JSON.parse(process.gets)
+  ensure
+    process.close
+    found
+  end
+
   def machine(changes = {})
     { name: 'Produção', host: '127.0.0.1', user: 'root', port: @port, access: 'full', password: PASSWORD }.merge(changes)
   end
@@ -202,6 +244,103 @@ class BackendTest < Minitest::Test
       result = mcp('executar_comando', id: id, comando: "cat; echo 'como root'", sudo: true)
       assert_equal "como root\n", result['stdout'], result['stderr']
       assert_equal received, File.read(File.join(@home, 'recebida'), encoding: 'UTF-8') if received
+    end
+  end
+
+  def test_history_records_changes_without_credentials
+    id = save['id']
+    assistant do |call|
+      call.call('consultar_vps', { id: id, consulta: 'availability' })
+      call.call('executar_comando', { id: id, comando: "DB_PASSWORD=abc123 true; cat >/dev/null <<'FIM'\n#{PASSWORD}\nFIM\nexit 4" })
+      call.call('enviar_arquivos', { id: id, origem: 'Z:/inexistente', destino: '/tmp/x' })
+    end
+    upload, command = events
+    assert_equal 2, events.length
+    assert_equal ['failed', 'enviar_arquivos'], upload.values_at('status', 'tool')
+    assert_equal ['done', 4, 'claude-code', 'Produção'], command.values_at('status', 'exitCode', 'client', 'machine')
+    assert_includes command['arguments']['comando'], 'DB_PASSWORD=••••'
+    refute_includes JSON.generate(command), 'abc123'
+    refute_includes JSON.generate(command), PASSWORD
+    call('clear-history')
+    assert_empty events
+  end
+
+  def test_redaction
+    require_relative '../ruby/history'
+    {
+      'curl -H "Authorization: Bearer abcdefghijkl" x' => 'abcdefghijkl',
+      'psql postgres://app:s3gredo@db/x' => 's3gredo',
+      'mysql -u root -ps3gredo loja' => 's3gredo',
+      'tool --api-key "s3gredo com espaço"' => 's3gredo com espaço',
+      "export STRIPE_SECRET='s3gredo'" => 's3gredo',
+      '{"token": "s3gredo"}' => 's3gredo',
+      'git clone https://ghp_abcdefghijklmnopqrstuvwxyz0123@github.com/x' => 'ghp_abc'
+    }.each { |text, secret| refute_includes Redaction.clean(text), secret }
+    plain = 'cd /var/www && docker compose up -d --build && tail -n 50 app.log'
+    assert_equal plain, Redaction.clean(plain)
+  end
+
+  def test_approval_needs_the_app_open
+    id = save(access: 'ask')['id']
+    assert_match(/abrir o Rubra VPS/, mcp('executar_comando', id: id, comando: 'touch "$HOME/feito"'))
+    assert_empty events
+  end
+
+  def test_approval_runs_only_what_was_approved
+    id = save(access: 'ask')['id']
+    inbox do |wait_for|
+      assistant do |call|
+        denied = Thread.new { call.call('executar_comando', { id: id, comando: 'touch "$HOME/recusado"' }) }
+        event = wait_for.call('pending')
+        assert_equal 'touch "$HOME/recusado"', event['arguments']['comando']
+        call('decide', { id: event['id'], approve: false })
+        assert_match(/recusou/, denied.value)
+
+        approved = Thread.new { call.call('executar_comando', { id: id, comando: 'echo TOKEN=abc123', tempo_limite: 5 }) }
+        event = wait_for.call('pending')
+        assert_equal 'echo TOKEN=abc123', event['arguments']['comando']
+        call('decide', { id: event['id'], approve: true })
+        assert_equal "TOKEN=abc123\n", approved.value['stdout']
+        assert_match(/já foi executado/, call.call('continuar_pedido', { pedido: event['id'] }))
+        assert_match(/já foi respondido/, call('decide', { id: event['id'], approve: true })['error'])
+      end
+    end
+    refute_path_exists File.join(@home, 'recusado')
+    assert_equal %w[done denied], events.map { |event| event['status'] }
+    refute_includes JSON.generate(events), 'abc123'
+  end
+
+  def test_late_approval_runs_in_the_next_call
+    id = save(access: 'ask')['id']
+    inbox do |wait_for|
+      assistant do |call|
+        first = Thread.new { call.call('executar_comando', { id: id, comando: 'echo x >> "$HOME/vezes"' }) }
+        event = wait_for.call('pending')
+        sleep 6
+        call('decide', { id: event['id'], approve: true })
+        assert_equal 'aprovado', first.value['status']
+        refute_path_exists File.join(@home, 'vezes')
+        assert_equal 0, call.call('continuar_pedido', { pedido: event['id'] })['exit_code']
+        assert_equal "x\n", File.read(File.join(@home, 'vezes'))
+      end
+    end
+  end
+
+  def test_temporary_grant_and_revocation
+    id = save(access: 'ask')['id']
+    inbox do |wait_for|
+      assistant do |call|
+        first = Thread.new { call.call('executar_comando', { id: id, comando: 'true', tempo_limite: 5 }) }
+        call('decide', { id: wait_for.call('pending')['id'], approve: true, minutes: 15 })
+        assert_equal 0, first.value['exit_code']
+        assert_operator call('list')['value'][0]['allowUntil'], :>, Time.now.to_i + 800
+        assert_equal 0, call.call('executar_comando', { id: id, comando: 'true' })['exit_code']
+
+        assert_nil save(id: id, access: 'ask', password: '')['allowUntil']
+        blocked = Thread.new { call.call('executar_comando', { id: id, comando: 'true' }) }
+        call('decide', { id: wait_for.call('pending')['id'], approve: false })
+        assert_match(/recusou/, blocked.value)
+      end
     end
   end
 

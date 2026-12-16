@@ -21,9 +21,9 @@
 
 | Status | What to do |
 |---|---|
-| Não instalado (not installed) | Install the assistant and click **Verificar** (Check) |
+| Not installed | Install the assistant and click **Check** |
 | Registrado agora (just registered) | Quit the assistant completely and open it again |
-| Configuração diferente (different configuration) | A customized `rubra-vps` entry, or one from another program, already exists. Click **Substituir** (Replace) to use Rubra's configuration. Entries from another Rubra installation are updated automatically |
+| Different configuration | A customized `rubra-vps` entry, or one from another program, already exists. Click **Replace** to use Rubra's configuration. Entries from another Rubra installation are updated automatically |
 | Desativado no assistente (disabled in the assistant) | Enable `rubra-vps` in the assistant's settings |
 | Falhou (failed) | Check that the assistant's configuration file is valid and that you can write to it |
 

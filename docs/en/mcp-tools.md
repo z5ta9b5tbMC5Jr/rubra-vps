@@ -6,14 +6,15 @@ The `rubra-vps` server uses standard input and output. The assistant starts it w
 
 | Tool | Minimum permission | Changes the VPS |
 |---|---|---|
-| `listar_vps` (list) | Queries | No |
-| `consultar_vps` (query) | Queries | No |
-| `executar_comando` (run command) | Full | Yes |
-| `enviar_arquivos` (upload files) | Full | Yes |
+| `listar_vps` (list) | Read | No |
+| `consultar_vps` (query) | Read | No |
+| `executar_comando` (run command) | Approve | Yes |
+| `enviar_arquivos` (upload files) | Approve | Yes |
+| `continuar_pedido` (continue request) | Approve | Yes |
 
 ## `listar_vps`
 
-No parameters. Returns the `id`, `name`, `usuario` (user) and `acesso` (access: `read` or `full`) of the authorized machines. The address is not included.
+No parameters. Returns the `id`, `name`, `usuario` (user) and `acesso` (access: `read`, `ask` or `full`) of the authorized machines. The address is not included.
 
 ## `consultar_vps`
 
@@ -55,6 +56,19 @@ Returns `exit_code`, `stdout` and `stderr`.
 - Setting `ignorar` replaces the default patterns.
 - Files such as `.env` **are uploaded** unless listed in `ignorar`.
 - The limit is 1 GiB per upload, measured after compression for folders.
+
+## `continuar_pedido`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `pedido` | string | Value of the `pedido` field from an earlier response |
+
+Only needed for machines with the **Approve** permission (`ask`). There, `executar_comando` and `enviar_arquivos` wait up to 45 seconds for the user's answer. If the user approves quickly, the result comes back in the same call. Otherwise, the response has `pedido`, `orientacao` (guidance) and a `status`:
+
+- `aguardando_aprovacao`: the user has not answered yet. Call `continuar_pedido` to keep waiting.
+- `aprovado`: approved. Call `continuar_pedido` to run it.
+
+An approved request runs only once, with the text the user saw, and only during a call from the assistant. It expires 10 minutes after it is created. If Rubra is closed, the call returns an error and nothing is recorded.
 
 ## Manual registration
 

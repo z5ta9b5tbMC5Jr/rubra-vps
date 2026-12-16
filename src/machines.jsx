@@ -9,6 +9,7 @@ import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Bot, KeyRound, Pencil, Plus, Server } from 'lucide-react';
 import { Mark } from './brand';
+import { locale, t } from './i18n';
 import { AccessControl, Button, CopyButton, ease, IconButton, Meter, Spinner } from './ui';
 
 const reveal = {
@@ -18,53 +19,56 @@ const reveal = {
 
 function size(kib) {
   const gib = kib / 1048576;
-  return gib >= 1024 ? (gib / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' TB'
-    : gib.toLocaleString('pt-BR', { maximumFractionDigits: gib < 10 ? 1 : 0 }) + ' GB';
+  return gib >= 1024 ? (gib / 1024).toLocaleString(locale(), { maximumFractionDigits: 1 }) + ' TB'
+    : gib.toLocaleString(locale(), { maximumFractionDigits: gib < 10 ? 1 : 0 }) + ' GB';
 }
 
 function uptime(seconds) {
   const [days, hours, minutes] = [Math.floor(seconds / 86400), Math.floor(seconds / 3600), Math.floor(seconds / 60)];
-  if (days) return `No ar há ${days} ${days === 1 ? 'dia' : 'dias'}`;
-  return hours ? `No ar há ${hours} h` : `No ar há ${minutes} min`;
+  if (days) return days === 1 ? t('No ar há 1 dia') : t('No ar há {count} dias', { count: days });
+  return hours ? t('No ar há {count} h', { count: hours }) : t('No ar há {count} min', { count: minutes });
 }
 
 function Health({ health, onReconnect }) {
   if (!health) {
-    return <div className="meters loading" role="status" aria-label="Consultando a VPS">
+    return <div className="meters loading" role="status" aria-label={t('Consultando a VPS')}>
       {[0, 1, 2].map(index => <div className="meter" key={index}><i/><i/><i/></div>)}
     </div>;
   }
   if (health.error) {
-    return <div className="offline"><p>{health.error}</p><Button onClick={onReconnect}>Tentar de novo</Button></div>;
+    return <div className="offline"><p>{t(health.error)}</p><Button onClick={onReconnect}>{t('Tentar de novo')}</Button></div>;
   }
   const { cpuUsage, cpus, memoryKiB: memory, disk } = health.data;
-  if (cpuUsage === undefined) return <p className="no-metrics">Conexão funcionando. Este sistema não informa métricas.</p>;
+  if (cpuUsage === undefined) return <p className="no-metrics">{t('Conexão funcionando. Este sistema não informa métricas.')}</p>;
   return <div className="meters">
-    <Meter label="CPU" ratio={cpuUsage} detail={`${cpus} ${cpus === 1 ? 'núcleo' : 'núcleos'}`}/>
-    <Meter label="Memória" ratio={1 - memory.available / memory.total} detail={`${size(memory.total - memory.available)} de ${size(memory.total)}`}/>
-    <Meter label="Disco" ratio={disk.usedKiB / (disk.usedKiB + disk.availableKiB)} detail={`${size(disk.availableKiB)} livres`}/>
+    <Meter label="CPU" ratio={cpuUsage} detail={cpus === 1 ? t('1 núcleo') : t('{count} núcleos', { count: cpus })}/>
+    <Meter label={t('Memória')} ratio={1 - memory.available / memory.total} detail={t('{used} de {total}', { used: size(memory.total - memory.available), total: size(memory.total) })}/>
+    <Meter label={t('Disco')} ratio={disk.usedKiB / (disk.usedKiB + disk.availableKiB)} detail={t('{size} livres', { size: size(disk.availableKiB) })}/>
   </div>;
 }
 
 function Machine({ machine, health, index, changing, onEdit, onReconnect, onAccess }) {
   const address = `${machine.user}@${machine.host}`;
-  const state = !machine.configured ? ['pending', 'Configuração pendente'] : health?.error ? ['down', 'Sem conexão']
-    : health?.data ? ['up', health.data.uptimeSeconds ? uptime(health.data.uptimeSeconds) : 'Conectada'] : ['pending', 'Consultando…'];
+  const state = !machine.configured ? ['pending', t('Configuração pendente')] : health?.error ? ['down', t('Sem conexão')]
+    : health?.data ? ['up', health.data.uptimeSeconds ? uptime(health.data.uptimeSeconds) : t('Conectada')] : ['pending', t('Consultando…')];
+  const grantedUntil = machine.allowUntil * 1000 > Date.now() && new Date(machine.allowUntil * 1000);
   return <motion.article className="machine" aria-label={machine.name} layout="position" {...reveal}
     transition={{ duration: .4, delay: Math.min(index, 6) * .05, ease }}>
     <header>
       <span className={'state ' + state[0] + (health?.data ? ' live' : '')}/>
       <div className="machine-title"><h2>{machine.name}</h2><small>{state[1]}</small></div>
-      <IconButton label={'Editar ' + machine.name} onClick={onEdit}><Pencil size={15}/></IconButton>
+      <IconButton label={t('Editar {name}', { name: machine.name })} onClick={onEdit}><Pencil size={15}/></IconButton>
     </header>
     <div className="address"><code>{address}{machine.port !== 22 && <span>:{machine.port}</span>}</code>
-      <CopyButton label="Copiar comando SSH" text={`ssh ${machine.port === 22 ? '' : `-p ${machine.port} `}${address}`}/></div>
+      <CopyButton label={t('Copiar comando SSH')} text={`ssh ${machine.port === 22 ? '' : `-p ${machine.port} `}${address}`}/></div>
     {machine.configured ? <>
       <Health health={health} onReconnect={onReconnect}/>
-      <footer><span><Bot size={15}/> Acesso da IA</span>
+      <footer><div><span><Bot size={15}/> {t('Acesso da IA')}</span>
+        {grantedUntil && <span className="granted">{t('Liberada até {time}', { time: grantedUntil.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) })}
+          <button type="button" className="link" disabled={changing} onClick={() => onAccess('ask')}>{t('Encerrar')}</button></span>}</div>
         <AccessControl name={'access-' + machine.id} value={machine.access} disabled={changing} onChange={onAccess}/></footer>
-    </> : <div className="offline"><p>Informe a senha ou a chave para o Rubra configurar o acesso.</p>
-      <Button variant="primary" onClick={onEdit}><KeyRound size={15}/> Configurar</Button></div>}
+    </> : <div className="offline"><p>{t('Informe a senha ou a chave para o Rubra configurar o acesso.')}</p>
+      <Button variant="primary" onClick={onEdit}><KeyRound size={15}/> {t('Configurar')}</Button></div>}
   </motion.article>;
 }
 
@@ -73,16 +77,16 @@ function Empty({ onAdd }) {
     <div className="route" aria-hidden="true">
       <span><Bot size={24}/></span><i/><span className="route-mark"><Mark/></span><i/><span><Server size={24}/></span>
     </div>
-    <h2>Conecte sua primeira VPS</h2>
-    <p>Informe o IP, o usuário e a senha. O Rubra configura a chave SSH, e o Codex e o Claude passam a usar a máquina com a permissão que você escolher.</p>
-    <Button variant="primary" onClick={onAdd}><Plus size={17}/> Adicionar VPS</Button>
+    <h2>{t('Conecte sua primeira VPS')}</h2>
+    <p>{t('Informe o IP, o usuário e a senha. O Rubra configura a chave SSH, e o Codex e o Claude passam a usar a máquina com a permissão que você escolher.')}</p>
+    <Button variant="primary" onClick={onAdd}><Plus size={17}/> {t('Adicionar VPS')}</Button>
   </motion.div>;
 }
 
 export function Machines({ inventory, machines, health, changing, onAdd, onEdit, onReconnect, onAccess, onRetry }) {
-  if (inventory === 'loading') return <div className="page-state" role="status"><Spinner size={22}/> Abrindo o inventário…</div>;
+  if (inventory === 'loading') return <div className="page-state" role="status"><Spinner size={22}/> {t('Abrindo o inventário…')}</div>;
   if (inventory === 'error') {
-    return <div className="page-state">Não foi possível abrir o inventário. <Button onClick={onRetry}>Tentar de novo</Button></div>;
+    return <div className="page-state">{t('Não foi possível abrir o inventário.')} <Button onClick={onRetry}>{t('Tentar de novo')}</Button></div>;
   }
   return <div className="machines"><AnimatePresence>
     {machines.map((machine, index) => <Machine key={machine.id} {...{ machine, index }} health={health[machine.id]}

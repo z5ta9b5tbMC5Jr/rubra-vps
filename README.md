@@ -22,10 +22,16 @@ O Rubra VPS é um aplicativo desktop para quem programa com IA e precisa que o a
 ## Recursos
 
 - **SSH automático:** o Rubra entra uma vez com a senha, instala uma chave exclusiva na VPS e testa o acesso.
-- **Permissão por máquina:** sem acesso, só consultas ou acesso total, alterável a qualquer momento.
+- **Permissão por máquina:** sem acesso, só consultas, com a sua aprovação ou acesso total, alterável a qualquer momento.
+- **Aprovação de comandos:** veja o que a IA quer executar e aprove ou recuse antes.
+- **Histórico:** consulte depois o que cada assistente fez em cada máquina.
 - **Credenciais protegidas:** os dados ficam cifrados no seu computador, e as ferramentas MCP nunca devolvem a senha ou a chave.
 - **Métricas em tempo real:** CPU, memória, disco e tempo no ar de cada VPS.
 - **Registro automático:** o app encontra Codex, Claude Code e Claude Desktop e se registra neles.
+- **Atualização pelo app:** as novas versões são baixadas sozinhas e instaladas quando você quiser.
+- **Português e inglês:** o idioma segue o do Windows e pode ser trocado na barra lateral.
+
+![Pedido de aprovação mostrando o comando que o assistente quer executar](docs/images/approval.png)
 
 ## Instalação
 
@@ -38,13 +44,13 @@ Requer Windows 10 ou 11 de 64 bits.
 
 ## Antes de liberar o acesso total
 
-Com **acesso total**, o assistente pode executar qualquer comando do usuário cadastrado, inclusive apagar dados. Mantenha backups, revise as chamadas no assistente e prefira um usuário dedicado. Leia [Segurança](docs/pt-BR/seguranca.md).
+Com **acesso total**, o assistente pode executar qualquer comando do usuário cadastrado, inclusive apagar dados. Mantenha backups, prefira um usuário dedicado e use a permissão **Aprovar** quando quiser conferir cada comando. Leia [Segurança](docs/pt-BR/seguranca.md).
 
 ## Documentação
 
 | Guia | Conteúdo |
 |---|---|
-| [Como usar](docs/pt-BR/como-usar.md) | Cadastro, permissões, métricas e remoção |
+| [Como usar](docs/pt-BR/como-usar.md) | Cadastro, permissões, aprovação, histórico e atualização |
 | [Ferramentas MCP](docs/pt-BR/ferramentas-mcp.md) | O que os assistentes podem chamar e com quais parâmetros |
 | [Segurança](docs/pt-BR/seguranca.md) | O que é cifrado, o que é confiado e os limites |
 | [Solução de problemas](docs/pt-BR/solucao-de-problemas.md) | Mensagens de erro e como resolver |

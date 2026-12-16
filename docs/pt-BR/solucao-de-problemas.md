@@ -27,7 +27,11 @@
 | Desativado no assistente | Ative o `rubra-vps` nas configurações do assistente |
 | Falhou | Confira se o arquivo de configuração do assistente é válido e se você pode gravá-lo |
 
-**O assistente não vê a máquina:** a permissão precisa ser **Consultas** ou **Total**, e o cadastro não pode estar pendente.
+**O assistente não vê a máquina:** a permissão precisa ser **Consultas**, **Aprovar** ou **Total**, e o cadastro não pode estar pendente.
+
+**O assistente diz que a VPS exige aprovação:** abra o Rubra e repita o pedido. Ele pode ficar minimizado.
+
+**O assistente perdeu o Rubra depois de uma atualização:** feche e abra o assistente.
 
 **O comando atinge o tempo limite:** peça ao assistente para executar a tarefa em segundo plano e acompanhar o log. O cliente MCP também pode ter um limite próprio.
 

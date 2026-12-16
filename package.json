@@ -1,18 +1,19 @@
 {
   "name": "rubra-vps",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "license": "MIT",
   "main": "electron/main.cjs",
   "scripts": {
     "build": "vite build && node scripts/licenses.cjs",
     "start": "npm run build && electron .",
-    "release:win": "npm run build && bundle exec ruby ruby/stage_runtime.rb && electron-builder --win nsis --x64",
-    "test": "node --test test/integrations.test.cjs && ruby test/backend_test.rb"
+    "release:win": "npm run build && bundle exec ruby ruby/stage_runtime.rb && electron-builder --win nsis --x64 --publish never",
+    "test": "node --test test/integrations.test.cjs test/translations.test.cjs && ruby test/backend_test.rb"
   },
   "dependencies": {
     "@fontsource-variable/schibsted-grotesk": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",
+    "electron-updater": "^6.8.11",
     "framer-motion": "^15.0.3",
     "lucide-react": "^0.468.0",
     "react": "^19.2.0",
@@ -44,5 +45,10 @@
     "claude",
     "deploy",
     "electron"
-  ]
+  ],
+  "overrides": {
+    "electron-updater": {
+      "semver": "^7.8.6"
+    }
+  }
 }

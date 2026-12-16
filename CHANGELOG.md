@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.5.0]
+
+### Português
+
+- **Histórico:** lista cada comando e envio pedido pelos assistentes, com máquina, horário e resultado. Fica cifrado no computador e oculta as senhas e os tokens reconhecidos.
+- **Nova permissão Aprovar:** cada comando ou envio espera a sua resposta no Rubra. Dá para aprovar um pedido só ou liberar a máquina por 15 minutos.
+- **Atualização pelo próprio app:** o Rubra baixa as novas versões e mostra o botão **Atualizar agora**.
+- **Interface em inglês:** o idioma segue o do Windows e pode ser trocado na barra lateral.
+
+Quem usa a 0.4.0 precisa instalar esta versão manualmente. As próximas chegam pelo app.
+
+O instalador é para Windows x64 e ainda não tem assinatura digital.
+
+### English
+
+- **History:** lists every command and upload requested by assistants, with the machine, time and result. It is encrypted on the computer and hides the passwords and tokens it recognizes.
+- **New Approve permission:** each command or upload waits for your answer in Rubra. You can approve a single request or allow the machine for 15 minutes.
+- **Updates from the app:** Rubra downloads new versions and shows an **Update now** button.
+- **English interface:** the language follows Windows and can be changed in the sidebar.
+
+Users of 0.4.0 need to install this version manually. Later ones arrive through the app.
+
+The installer is for Windows x64 and is not digitally signed yet.
+
 ## [0.4.0]
 
 ### Português

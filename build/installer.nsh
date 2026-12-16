@@ -26,6 +26,6 @@
   LangString RubraWelcomeTitle ${LANG_ENGLISH} "Install Rubra VPS"
   LangString RubraWelcomeText ${LANG_ENGLISH} "Use Rubra to connect your AI assistants to the VPS hosts you authorize.$\r$\n$\r$\nChoose where to install the app. Rubra looks for Codex, Claude Code, and Claude Desktop when you open it."
   LangString RubraFinishTitle ${LANG_ENGLISH} "Rubra VPS is installed"
-  LangString RubraFinishText ${LANG_ENGLISH} "Open Rubra and check the Assistentes tab to see which assistants are configured."
+  LangString RubraFinishText ${LANG_ENGLISH} "Open Rubra and check the Assistants tab to see which assistants are configured."
   LangString RubraLaunchText ${LANG_ENGLISH} "Open Rubra VPS"
 !macroend

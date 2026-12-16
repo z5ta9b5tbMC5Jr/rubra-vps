@@ -12,7 +12,7 @@ require 'sqlite3'
 
 # Each row holds one encrypted JSON record: connection, credentials and permission.
 class Machines
-  ACCESS = %w[none read full].freeze
+  ACCESS = %w[none read ask full].freeze
   VISIBLE = %w[id name host user port access].freeze
 
   def initialize(directory)
@@ -39,8 +39,19 @@ class Machines
     machine.slice(*VISIBLE).merge(
       'configured' => !machine['private_key'].nil?,
       'hasPassword' => !machine['password'].nil?,
-      'fingerprint' => Remote.fingerprint(machine['host_key'])
+      'fingerprint' => Remote.fingerprint(machine['host_key']),
+      'allowUntil' => granted?(machine) ? machine['allow_until'] : nil
     )
+  end
+
+  def granted?(machine)
+    machine['access'] == 'ask' && machine['allow_until'].to_i > Time.now.to_i
+  end
+
+  # Skips the approvals of one machine for a while. Saving the machine ends it.
+  def grant(id, minutes)
+    machine = find(id)
+    store(machine.merge('allow_until' => Time.now.to_i + (minutes * 60))) if machine['access'] == 'ask'
   end
 
   # Yields each setup step when a connection is needed.
@@ -56,6 +67,7 @@ class Machines
     moved = %w[host port].any? { |name| current[name] != fields[name] }
     changed = moved || current['user'] != fields['user']
     machine = current.merge(fields)
+    machine.delete('allow_until')
     # Never offer a saved password or a pinned identity to a different address.
     machine.delete('host_key') if moved
     machine.delete('password') if changed

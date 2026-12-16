@@ -4,21 +4,21 @@
 
 ## Add a VPS
 
-Click **Adicionar VPS** (Add VPS) or press `Ctrl+N`.
+Click **Add VPS** or press `Ctrl+N`.
 
 | Field | What to enter |
 |---|---|
-| Nome (Name) | What you will call the machine in your requests, such as "Production" |
-| IP ou domínio (IP or domain) | The address your provider sent |
-| Porta (Port) | `22`, unless your provider says otherwise |
-| Usuário (User) | Usually `root`. Some providers use `ubuntu`, `debian` or `admin` |
-| Senha (Password) | That user's password |
+| Name | What you will call the machine in your requests, such as "Production" |
+| IP or domain | The address your provider sent |
+| Port | `22`, unless your provider says otherwise |
+| User | Usually `root`. Some providers use `ubuntu`, `debian` or `admin` |
+| Password | That user's password |
 
-If your provider gave you a key file (`.pem` or `id_ed25519`), click **Meu provedor usa arquivo de chave** (My provider uses a key file). The file is used only for the first connection and is not stored. Keys protected by a passphrase are not accepted.
+If your provider gave you a key file (`.pem` or `id_ed25519`), click **My provider uses a key file**. The file is used only for the first connection and is not stored. Keys protected by a passphrase are not accepted.
 
 Without a password or a file, Rubra tries the SSH agent and the default keys in your `.ssh` folder.
 
-When you click **Conectar e salvar** (Connect and save), Rubra:
+When you click **Connect and save**, Rubra:
 
 1. signs in to the VPS with what you entered;
 2. creates a dedicated Ed25519 key and adds its public part to `~/.ssh/authorized_keys`;
@@ -27,21 +27,42 @@ When you click **Conectar e salvar** (Connect and save), Rubra:
 
 If any step fails, nothing is saved in Rubra.
 
-![Automatic setup steps](../images/setup.png)
+![Automatic setup steps](../images/setup-en.png)
 
 ## Choose the permission
 
 | Permission | What the assistant can do |
 |---|---|
-| **Sem acesso** (No access) | Nothing. The machine is not listed for it |
-| **Consultas** (Queries) | See availability, load, memory and disk |
-| **Total** (Full) | Run any command, use `sudo` and upload files |
+| **No access** | Nothing. The machine is not listed for it |
+| **Read** | See availability, load, memory and disk |
+| **Approve** | Query freely. Each command or upload waits for your approval |
+| **Full** | Run any command, use `sudo` and upload files, without asking |
 
 You can change the permission on the machine's card. It applies from the next call. Commands already running are not interrupted.
 
+## Approve requests
+
+With the **Approve** permission, Rubra shows the exact command, or the upload paths, and waits for you to choose:
+
+- **Approve:** runs only this request.
+- **Approve for 15 min:** runs this one and the next requests for the same machine without asking. The card shows until when, and **End** goes back to asking.
+- **Deny:** nothing runs, and the assistant is told.
+
+![Approval request](../images/approval-en.png)
+
+Rubra must be open, but it can be minimized: it notifies you through Windows when a request arrives. An unanswered request expires after 10 minutes. If you take a while to approve, the command runs when the assistant resumes the request.
+
+The dangerous command warning only recognizes the most common cases. Its absence does not mean that the command is safe.
+
+## Check the history
+
+The **History** page lists the commands and uploads requested by any assistant, with the machine, time and result. Click a row to see the whole command. Queries and command output are not stored.
+
+Rubra keeps the 1,000 most recent records and shows the last 200. **Clear history** deletes all of them.
+
 ## Connect the assistants
 
-When it opens, the installed app looks for Codex, Claude Code and Claude Desktop and registers itself in the ones it finds. See the result under **Assistentes** (Assistants). After the first registration, close and reopen the assistant.
+When it opens, the installed app looks for Codex, Claude Code and Claude Desktop and registers itself in the ones it finds. See the result under **Assistants**. After the first registration, close and reopen the assistant.
 
 Example requests:
 
@@ -53,11 +74,21 @@ Example requests:
 
 Metrics are updated every 2 seconds while the window is open. Rubra keeps a single SSH connection per machine and closes it when you minimize or close the app. If the connection drops, it retries on its own. **CPU** is the usage of all cores since the previous reading. The bars change color at 75% and at 90%.
 
+## Update Rubra
+
+The installed app looks for new versions when it opens and every 6 hours. When the download finishes, **Update now** appears in the sidebar. When you click it, Rubra closes, updates and opens again. Then close and reopen your assistants, because updating ends their connection to Rubra.
+
+Going from version 0.4.0 to 0.5.0 still requires a manual install.
+
+## Change the language
+
+Use **English** or **Português** at the bottom of the sidebar. The first time, Rubra follows the Windows language.
+
 ## Edit or remove
 
 Use the pencil on the card. If you change the address, port or user, Rubra discards the saved password and sets up the new access.
 
-**Remover** (Remove) deletes the record and tries to delete the key installed on the VPS. If the VPS is offline, the app tells you to remove the `rubra-vps` line from `~/.ssh/authorized_keys` later.
+**Remove** deletes the record and tries to delete the key installed on the VPS. If the VPS is offline, the app tells you to remove the `rubra-vps` line from `~/.ssh/authorized_keys` later.
 
 ## Uninstall
 

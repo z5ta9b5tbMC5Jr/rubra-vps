@@ -13,6 +13,8 @@ class IdentityChanged < OperationError; end
 require_relative 'vault'
 require_relative 'remote'
 require_relative 'machines'
+require_relative 'history'
+require_relative 'gateway'
 
 CHECKS = {
   'availability' => 'true',
@@ -65,26 +67,31 @@ IGNORED = %w[node_modules .git].freeze
 
 TOOLS = [
   tool('listar_vps',
-       'Lista as VPS que o usuário autorizou no Rubra. Com acesso "read" há só consultas; com "full", também comandos e envio de arquivos.',
+       'Lista as VPS que o usuário autorizou no Rubra. acesso "read" permite só consultas; "ask" permite comandos e envios ' \
+       'que o usuário aprova no aplicativo; "full" permite tudo sem aprovação.',
        {}, [], read_only: true),
   tool('consultar_vps',
        'Consulta uma VPS: availability (SSH responde), disk (partição raiz) ou resources (carga, CPU, memória, swap, uptime e disco).',
        { id: ID, consulta: { type: 'string', enum: CHECKS.keys } }, %w[id consulta], read_only: true),
   tool('executar_comando',
-       'Executa um comando de shell em uma VPS com acesso "full" e retorna exit_code, stdout e stderr. ' \
+       'Executa um comando de shell em uma VPS com acesso "full" ou "ask" e retorna exit_code, stdout e stderr. ' \
        'Cada chamada abre uma sessão nova e não interativa: use cd e variáveis no próprio comando. ' \
        'Para tarefas longas, rode em segundo plano (nohup, systemd) e acompanhe pelo log.',
        { id: ID, comando: { type: 'string' },
          sudo: { type: 'boolean', description: 'Executa como root. O Rubra fornece a senha; nunca a peça ao usuário.' },
          tempo_limite: SECONDS.merge(description: 'Segundos. Padrão: 50.') }, %w[id comando], read_only: false),
   tool('enviar_arquivos',
-       'Envia um arquivo ou o conteúdo de uma pasta do computador local para uma VPS com acesso "full". ' \
+       'Envia um arquivo ou o conteúdo de uma pasta do computador local para uma VPS com acesso "full" ou "ask". ' \
        'Sobrescreve arquivos de mesmo nome e não apaga os demais.',
        { id: ID, origem: { type: 'string', description: 'Caminho local absoluto.' },
          destino: { type: 'string', description: 'Caminho absoluto na VPS. Para pasta, é o diretório que receberá o conteúdo.' },
          ignorar: { type: 'array', items: { type: 'string' },
                     description: 'Padrões ignorados ao enviar pastas. Padrão: node_modules e .git.' },
-         tempo_limite: SECONDS.merge(description: 'Segundos. Padrão: 300.') }, %w[id origem destino], read_only: false)
+         tempo_limite: SECONDS.merge(description: 'Segundos. Padrão: 300.') }, %w[id origem destino], read_only: false),
+  tool('continuar_pedido',
+       'Continua um pedido que depende da aprovação do usuário: aguarda a resposta e executa o que foi aprovado. ' \
+       'Use quando outra ferramenta retornar um campo "pedido".',
+       { pedido: { type: 'string', description: 'Valor do campo "pedido".' } }, %w[pedido], read_only: false)
 ].freeze
 
 def valid_argument?(schema, value)
@@ -107,34 +114,33 @@ def validated_arguments(definition, arguments)
   arguments
 end
 
-def tool_call(machines, params)
+def tool_call(gateway, params)
   definition = TOOLS.find { |entry| entry[:name] == params['name'] }
   raise OperationError, 'Ferramenta desconhecida.' unless definition
 
   arguments = validated_arguments(definition, params['arguments'] || {})
-  # Read on every call so that a permission change applies immediately.
-  allowed = machines.all.select { |machine| machine['access'] != 'none' && machine['private_key'] }
-  if definition[:name] == 'listar_vps'
-    return content(allowed.map { |entry| { id: entry['id'], name: entry['name'], usuario: entry['user'], acesso: entry['access'] } })
-  end
-
-  machine = allowed.find { |entry| entry['id'] == arguments['id'] }
-  raise OperationError, 'VPS indisponível para esta integração.' unless machine
-  if !definition[:annotations][:readOnlyHint] && machine['access'] != 'full'
-    raise OperationError, 'Esta VPS permite apenas consultas. O usuário pode liberar o acesso total no Rubra.'
-  end
-
   content(case definition[:name]
-          when 'consultar_vps' then check(machine, arguments['consulta'])
-          when 'executar_comando'
-            Remote.execute(machine, arguments['comando'], sudo: arguments['sudo'] == true,
-                                                          timeout: arguments['tempo_limite'] || 50)
-          when 'enviar_arquivos'
-            Remote.upload(machine, arguments['origem'], arguments['destino'],
-                          exclude: arguments['ignorar'] || IGNORED, timeout: arguments['tempo_limite'] || 300)
+          when 'listar_vps'
+            gateway.allowed.map { |entry| { id: entry['id'], name: entry['name'], usuario: entry['user'], acesso: entry['access'] } }
+          when 'consultar_vps' then check(gateway.machine(arguments['id']), arguments['consulta'])
+          when 'continuar_pedido' then gateway.wait(arguments['pedido'])
+          else gateway.submit(definition[:name], arguments)
           end)
 rescue OperationError => error
   { isError: true, content: [{ type: 'text', text: error.message }] }
+end
+
+# Answers a pending request from the app, optionally skipping the next approvals for some minutes.
+def decide(machines, history, input)
+  event = history.find(input['id'])
+  approve = input['approve'] == true
+  unless event && history.move(event['id'], 'pending', approve ? 'approved' : 'denied')
+    raise OperationError, 'Este pedido expirou ou já foi respondido.'
+  end
+
+  history.close(event['id'], 'denied') unless approve
+  machines.grant(event['machineId'], input['minutes'].clamp(1, 60)) if approve && input['minutes'].is_a?(Integer)
+  true
 end
 
 def content(result)
@@ -143,7 +149,7 @@ end
 
 REQUEST_LIMIT = 1_048_576
 
-def serve(machines)
+def serve(gateway)
   STDOUT.sync = true
   while (line = STDIN.gets(REQUEST_LIMIT + 1))
     break if line.bytesize > REQUEST_LIMIT
@@ -158,13 +164,15 @@ def serve(machines)
         versions = %w[2025-11-25 2025-06-18 2025-03-26 2024-11-05]
         version = params['protocolVersion']
         result = { protocolVersion: versions.include?(version) ? version : versions.first,
-                   capabilities: { tools: {} }, serverInfo: { name: 'rubra-vps', version: '0.4.0' } }
+                   capabilities: { tools: {} }, serverInfo: { name: 'rubra-vps', version: '0.5.0' } }
+        name = params.dig('clientInfo', 'name')
+        gateway.client = name[0, 60] if name.is_a?(String) && !name.empty?
       when 'ping'
         result = {}
       when 'tools/list'
         result = { tools: TOOLS }
       when 'tools/call'
-        result = tool_call(machines, params)
+        result = tool_call(gateway, params)
       else
         puts JSON.generate(jsonrpc: '2.0', id: request['id'], error: { code: -32601, message: 'Method not found' })
         next
@@ -182,8 +190,10 @@ end
 action, directory = ARGV
 begin
   machines = Machines.new(directory)
+  history = History.new(directory)
   case action
-  when 'mcp' then serve(machines)
+  when 'mcp' then serve(Gateway.new(directory, machines, history))
+  when 'inbox' then Inbox.new(directory, history).run
   when 'watch' then LiveMetrics.new(machines.all).run
   else
     # Input arrives through stdin because command lines are visible to other processes.
@@ -192,6 +202,8 @@ begin
              when 'list' then machines.all.map { |machine| machines.visible(machine) }
              when 'save' then machines.save(input) { |step| STDERR.puts "step:#{step}" }
              when 'remove' then machines.remove(input)
+             when 'decide' then decide(machines, history, input)
+             when 'clear-history' then history.clear
              end
     puts JSON.generate(value: result)
   end

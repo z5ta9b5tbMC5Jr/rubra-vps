@@ -35,9 +35,30 @@ Se alguma etapa falhar, nada é salvo no Rubra.
 |---|---|
 | **Sem acesso** | Nada. A máquina não aparece para ele |
 | **Consultas** | Ver disponibilidade, carga, memória e disco |
-| **Total** | Executar qualquer comando, usar `sudo` e enviar arquivos |
+| **Aprovar** | Consultar livremente. Cada comando ou envio espera a sua aprovação |
+| **Total** | Executar qualquer comando, usar `sudo` e enviar arquivos, sem perguntar |
 
 A permissão pode ser trocada no cartão da máquina e vale a partir da próxima chamada. Comandos já iniciados não são interrompidos.
+
+## Aprovar pedidos
+
+Com a permissão **Aprovar**, o Rubra mostra o comando exato, ou os caminhos do envio, e espera você escolher:
+
+- **Aprovar:** executa só esse pedido.
+- **Aprovar por 15 min:** executa esse e os próximos pedidos da mesma máquina, sem perguntar. O cartão mostra até quando, e **Encerrar** volta a pedir aprovação.
+- **Recusar:** nada é executado, e o assistente é avisado.
+
+![Pedido de aprovação](../images/approval.png)
+
+O Rubra precisa estar aberto, mas pode ficar minimizado: ele avisa pelo Windows quando chega um pedido. Um pedido sem resposta expira em 10 minutos. Se você demorar para aprovar, o comando roda quando o assistente retomar o pedido.
+
+O aviso de comando perigoso reconhece só os casos mais comuns. A falta dele não significa que o comando é seguro.
+
+## Consultar o histórico
+
+A página **Histórico** lista os comandos e envios pedidos por qualquer assistente, com máquina, horário e resultado. Clique em uma linha para ver o comando inteiro. As consultas e a saída dos comandos não são guardadas.
+
+O Rubra mantém os 1.000 registros mais recentes e mostra os últimos 200. **Limpar histórico** apaga todos.
 
 ## Conectar os assistentes
 
@@ -52,6 +73,16 @@ Exemplos de pedidos:
 ## Acompanhar as métricas
 
 As métricas são atualizadas a cada 2 segundos enquanto a janela está aberta. O Rubra mantém uma única conexão SSH por máquina e a encerra quando você minimiza ou fecha o app. Se a conexão cair, ele tenta de novo sozinho. **CPU** é o uso de todos os núcleos desde a leitura anterior. As barras mudam de cor a partir de 75% e de 90%.
+
+## Atualizar o Rubra
+
+O aplicativo instalado procura novas versões ao abrir e a cada 6 horas. Quando o download termina, aparece **Atualizar agora** na barra lateral. Ao clicar, o Rubra fecha, atualiza e abre de novo. Depois, feche e abra os assistentes, porque a atualização encerra a conexão deles com o Rubra.
+
+Da versão 0.4.0 para a 0.5.0, a instalação ainda é manual.
+
+## Trocar o idioma
+
+Use **English** ou **Português** na parte de baixo da barra lateral. Na primeira vez, o Rubra segue o idioma do Windows.
 
 ## Editar ou remover
 
