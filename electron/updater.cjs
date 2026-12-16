@@ -7,7 +7,7 @@
  */
 const INTERVAL = 6 * 60 * 60 * 1000;
 
-// Installing closes the MCP processes that assistants are using, so it only happens when the user asks.
+// Installing replaces files and may close the MCP processes that assistants are using, so it waits for the user.
 function createUpdater(app, notify) {
   let state = null;
   if (!app.isPackaged) return { status: () => state, install: () => {} };

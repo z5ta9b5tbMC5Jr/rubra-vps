@@ -76,7 +76,7 @@ Metrics are updated every 2 seconds while the window is open. Rubra keeps a sing
 
 ## Update Rubra
 
-The installed app looks for new versions when it opens and every 6 hours. When the download finishes, **Update now** appears in the sidebar. When you click it, Rubra closes, updates and opens again. Then close and reopen your assistants, because updating ends their connection to Rubra.
+The installed app looks for new versions when it opens and every 6 hours. When the download finishes, **Update now** appears in the sidebar. When you click it, Rubra closes, updates and opens again. Then close and reopen your assistants, so that they use the new version.
 
 Going from version 0.4.0 to 0.5.0 still requires a manual install.
 

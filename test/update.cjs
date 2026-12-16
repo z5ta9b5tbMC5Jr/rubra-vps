@@ -8,10 +8,11 @@
  */
 const assert = require('node:assert/strict');
 const { execFileSync, spawn } = require('node:child_process');
-const { createReadStream, existsSync, mkdtempSync, readdirSync, writeFileSync } = require('node:fs');
+const { createHash } = require('node:crypto');
+const { createReadStream, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } = require('node:fs');
 const { createServer } = require('node:http');
 const { tmpdir } = require('node:os');
-const { basename, join } = require('node:path');
+const { basename, join, relative } = require('node:path');
 const { setTimeout: sleep } = require('node:timers/promises');
 
 if (!process.env.CI) throw new Error('This test replaces the installed Rubra VPS. Run it only in CI.');
@@ -64,20 +65,35 @@ async function evaluate(expression) {
   writeFileSync(join(target, 'resources', 'app-update.yml'),
     `provider: generic\nurl: http://127.0.0.1:${server.address().port}\nupdaterCacheDirName: rubra-vps-updater\n`);
 
-  // An assistant keeps the bundled Ruby open, which would block the installer from replacing it.
+  // An assistant keeps the bundled Ruby open while the installer replaces it.
   const ruby = join(target, 'resources', 'ruby-runtime', 'bin', 'ruby.exe');
   const backend = join(target, 'resources', 'rubra-backend', 'backend.rb');
   const data = mkdtempSync(join(tmpdir(), 'rubra-data-'));
-  const assistant = spawn(ruby, [backend, 'mcp', data], { stdio: ['pipe', 'ignore', 'inherit'] });
+  const assistant = spawn(ruby, [backend, 'mcp', data], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const ping = () => new Promise(resolve => {
+    assistant.stdout.once('data', data => resolve(JSON.parse(data).result));
+    assistant.stdin.write('{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"listar_vps"}}\n');
+  });
+  assert.equal((await ping()).content[0].text, '[]');
   assistant.stdin.on('error', () => {});
 
   spawn(program, ['--remote-debugging-port=9333'], { detached: true, stdio: 'ignore' }).unref();
   await until('update offer', () => evaluate('!!document.querySelector(".update button:not(:disabled)")'));
   await evaluate('document.querySelector(".update button").click()');
   await until('new version', () => installed().startsWith('99.0.0'));
-  await until('assistant process to close', () => assistant.exitCode !== null || assistant.signalCode !== null, 30);
   await until('application restart', () => Number(powershell(`@(Get-Process | Where-Object Path -eq '${program}').Count`)) > 0);
   assert.notEqual(installed(), before);
+
+  const closed = assistant.exitCode !== null || assistant.signalCode !== null;
+  console.log('Assistant process ' + (closed ? 'was closed' : 'survived'));
+  if (!closed) assert.equal((await Promise.race([ping(), sleep(10000)]))?.content[0].text, '[]');
+
+  const unpacked = join(next, 'win-unpacked');
+  const digest = file => createHash('sha256').update(readFileSync(file)).digest('hex');
+  const files = readdirSync(unpacked, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile())
+    .map(entry => relative(unpacked, join(entry.parentPath, entry.name)));
+  assert.ok(files.length > 500);
+  assert.deepEqual(files.filter(file => !existsSync(join(target, file)) || digest(join(target, file)) !== digest(join(unpacked, file))), []);
   assert.deepEqual(JSON.parse(execFileSync(ruby, [backend, 'list', data], { input: 'null', encoding: 'utf8', timeout: 60000 })), { value: [] });
   console.log(`Updated from ${before} to ${installed()}`);
   process.exit(0);

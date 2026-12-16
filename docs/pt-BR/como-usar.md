@@ -76,7 +76,7 @@ As métricas são atualizadas a cada 2 segundos enquanto a janela está aberta. 
 
 ## Atualizar o Rubra
 
-O aplicativo instalado procura novas versões ao abrir e a cada 6 horas. Quando o download termina, aparece **Atualizar agora** na barra lateral. Ao clicar, o Rubra fecha, atualiza e abre de novo. Depois, feche e abra os assistentes, porque a atualização encerra a conexão deles com o Rubra.
+O aplicativo instalado procura novas versões ao abrir e a cada 6 horas. Quando o download termina, aparece **Atualizar agora** na barra lateral. Ao clicar, o Rubra fecha, atualiza e abre de novo. Depois, feche e abra os assistentes, para que eles usem a nova versão.
 
 Da versão 0.4.0 para a 0.5.0, a instalação ainda é manual.
 
