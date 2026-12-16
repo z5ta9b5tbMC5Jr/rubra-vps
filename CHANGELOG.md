@@ -7,6 +7,7 @@
 - **Mais assistentes:** o Rubra também se registra no Cursor, no VS Code (GitHub Copilot, no editor e na CLI) e no Gemini CLI.
 - Assistentes não instalados ficam no fim da lista.
 - O registro mantém os comentários nos arquivos de configuração em JSON.
+- Corrige o ícone do Electron na barra de tarefas em computadores que também executaram o Rubra pelo código-fonte.
 
 O instalador é para Windows x64 e ainda não tem assinatura digital.
 
@@ -15,6 +16,7 @@ O instalador é para Windows x64 e ainda não tem assinatura digital.
 - **More assistants:** Rubra also registers itself in Cursor, VS Code (GitHub Copilot, in the editor and the CLI) and Gemini CLI.
 - Assistants that are not installed go to the end of the list.
 - Registration keeps the comments in JSON configuration files.
+- Fixes the Electron icon in the taskbar on computers that also ran Rubra from source.
 
 The installer is for Windows x64 and is not digitally signed yet.
 

@@ -116,7 +116,8 @@ function reveal(window) {
 function callAttention(window, { title, body }) {
   if (window.isFocused()) return;
   window.flashFrame(true);
-  if (!Notification.isSupported()) return;
+  // From source, Windows notifications would add an "Electron" shortcut to the Start menu.
+  if (!app.isPackaged || !Notification.isSupported()) return;
   const notification = new Notification({ title: String(title), body: String(body) });
   notification.on('click', () => reveal(window));
   notification.show();
@@ -144,7 +145,9 @@ if (!app.requestSingleInstanceLock()) {
     if (window) reveal(window);
   });
   app.whenReady().then(async () => {
-    if (process.platform === 'win32') app.setAppUserModelId('org.rubravps.desktop');
+    // Windows takes the taskbar icon from the shortcut with this ID. Running from source needs another one,
+    // or the installed app would appear with Electron's name and icon.
+    if (process.platform === 'win32') app.setAppUserModelId('org.rubravps.desktop' + (app.isPackaged ? '' : '.development'));
     const window = new BrowserWindow({
       width: 1180, height: 780, minWidth: 820, minHeight: 600,
       backgroundColor: '#2a0a15', autoHideMenuBar: true, show: false,
