@@ -19,6 +19,7 @@ module Remote
   CONNECT_TIMEOUT = 10
   HEAD_LIMIT = 8_192
   TAIL_LIMIT = 24_576
+  RETRY = [5, 10, 20, 30].freeze
   UPLOAD_CHUNK = 131_072
   UPLOAD_LIMIT = 1024 * 1024 * 1024
   KEY_FILE = '.ssh/authorized_keys'.freeze
@@ -228,34 +229,75 @@ module Remote
   end
 
   # Runs an endless command and yields the text before each separator, with its first capture.
-  def follow(machine, command, separator, stall:)
-    with_key(machine) do |session|
-      buffer = ''.b
-      received = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      finished = false
-      session.open_channel do |channel|
-        channel.on_close { finished = true }
-        channel.exec(command) do |active, accepted|
-          raise OperationError, 'A VPS recusou a execução do comando.' unless accepted
+  def follow(machine, command, separator, stall:, &block)
+    receiver = splitter(separator, 65_536, &block)
+    with_key(machine) { |session| stream(session, command, stall: stall, &receiver) }
+    raise OperationError, 'A conexão SSH foi interrompida.'
+  end
 
-          active.on_data do |_, data|
-            received = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-            buffer << data
-            while (match = separator.match(buffer))
-              buffer = match.post_match
-              yield match.pre_match, match[1]
-            end
-            raise OperationError, 'Resposta inesperada da VPS.' if buffer.bytesize > 65_536
-          end
+  # Runs one command without limiting its duration, only its silence. Yields the output as it arrives.
+  # Text in stderr counts as a sign of life.
+  def stream(session, command, stall:, input: nil)
+    received = clock
+    finished = false
+    session.open_channel do |channel|
+      channel.on_close { finished = true }
+      channel.exec(command) do |active, accepted|
+        raise OperationError, 'A VPS recusou a execução do comando.' unless accepted
+
+        active.on_extended_data { received = clock }
+        active.on_data do |_, data|
+          received = clock
+          yield data
         end
-      end
-      session.loop(0.25) do
-        raise OperationError, 'A VPS parou de responder.' if Process.clock_gettime(Process::CLOCK_MONOTONIC) - received > stall
-
-        !finished
+        active.send_data(input) if input
       end
     end
-    raise OperationError, 'A conexão SSH foi interrompida.'
+    session.loop(0.25) do
+      raise OperationError, 'A VPS parou de responder.' if clock - received > stall
+
+      !finished
+    end
+  end
+
+  # Returns a receiver that yields the text before each separator, with its first capture.
+  def splitter(separator, limit)
+    buffer = ''.b
+    proc do |data|
+      buffer << data
+      while (match = separator.match(buffer))
+        buffer = match.post_match
+        yield match.pre_match, match[1]
+      end
+      raise OperationError, 'Resposta inesperada da VPS.' if buffer.bytesize > limit
+    end
+  end
+
+  # Repeats a connection until it is refused for good, reporting each failure.
+  def persist(report)
+    failures = 0
+    loop do
+      yield -> { failures = 0 }
+    rescue AccessDenied, IdentityChanged => error
+      # Repeating a refused login could get the user blocked by the server.
+      return report.call(error.message)
+    rescue OperationError => error
+      report.call(error.message)
+      sleep RETRY[[failures, RETRY.length - 1].min]
+      failures += 1
+    end
+  end
+
+  # How to run as root in this session: a prefix and what sudo reads. Returns nil when it is not possible.
+  def elevation(session, machine)
+    return ['', nil] if machine['user'] == 'root'
+
+    prefix, input = machine['password'] ? ["sudo -S -p '' -- ", "#{machine['password']}\n"] : ['sudo -n -- ', nil]
+    [prefix, input] if run(session, "#{prefix}true", timeout: 15, input: input)['exit_code'] == 0
+  end
+
+  def clock
+    Process.clock_gettime(Process::CLOCK_MONOTONIC)
   end
 
   def execute(machine, command, sudo:, timeout:)

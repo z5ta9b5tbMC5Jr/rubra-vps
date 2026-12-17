@@ -21,6 +21,12 @@ Um programa executado na sua conta pode pedir ao sistema para abrir os mesmos da
 
 O nome do assistente em um pedido é o que ele mesmo informa.
 
+## Página da máquina e terminal
+
+A página da máquina e o terminal são só para você. Eles não dependem da permissão escolhida para a IA, e nenhuma ferramenta MCP dá acesso a eles.
+
+Para listar os sites, o Rubra lê na VPS a configuração dos servidores web. Só os endereços e os destinos chegam à interface. Os logs podem conter dados sensíveis: eles aparecem na tela e não são salvos.
+
 ## Atualizações
 
 O aplicativo consulta as Releases deste repositório no GitHub por HTTPS. Antes de instalar, confere o arquivo com o hash SHA-512 publicado junto dele. Como o instalador ainda não tem assinatura digital, essa conferência depende da segurança da conta e do repositório no GitHub. A instalação só começa quando você clica em **Atualizar agora**.

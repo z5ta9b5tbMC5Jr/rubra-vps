@@ -8,7 +8,7 @@
 // Disposable SSH server on localhost. Commands run in a real `sh` with HOME set to a temporary folder.
 const { Server, utils } = require('ssh2');
 const { spawn } = require('node:child_process');
-const { readFileSync } = require('node:fs');
+const { readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 
 const [home, sh = 'sh', port = '0'] = process.argv.slice(2);
@@ -39,14 +39,25 @@ const server = new Server({ hostKeys: [hostKey] }, client => {
     }
     return context.reject(['password', 'publickey']);
   });
-  client.on('ready', () => client.on('session', accept => accept().on('exec', (acceptExec, _reject, info) => {
-    const stream = acceptExec();
-    const child = spawn(sh, ['-c', info.command], { env: { ...process.env, HOME: home }, windowsHide: true });
-    stream.pipe(child.stdin);
-    child.stdin.on('error', () => {});
-    child.stdout.on('data', data => stream.write(data));
-    child.stderr.on('data', data => stream.stderr.write(data));
-    child.on('close', code => { stream.exit(code ?? 1); stream.end(); });
-  })));
+  client.on('ready', () => client.on('session', accept => {
+    const session = accept();
+    const start = (stream, args, size = '') => {
+      const child = spawn(sh, args, { env: { ...process.env, HOME: home, TAMANHO: size }, windowsHide: true });
+      stream.pipe(child.stdin);
+      child.stdin.on('error', () => {});
+      child.stdout.on('data', data => stream.write(data));
+      child.stderr.on('data', data => stream.stderr.write(data));
+      child.on('close', code => { stream.exit(code ?? 1); stream.end(); });
+    };
+    let size;
+    session.on('exec', (acceptExec, _reject, info) => start(acceptExec(), ['-c', info.command]));
+    // There is no real terminal here: the shell reads lines from a pipe and knows only the initial size.
+    session.on('pty', (acceptPty, _reject, info) => { size = `${info.cols}x${info.rows}`; acceptPty?.(); });
+    session.on('window-change', (acceptChange, _reject, info) => {
+      writeFileSync(join(home, 'tamanho'), `${info.cols}x${info.rows}`);
+      acceptChange?.();
+    });
+    session.on('shell', acceptShell => start(acceptShell(), [], size));
+  }));
 });
 server.listen(Number(port), '127.0.0.1', () => console.log(server.address().port));

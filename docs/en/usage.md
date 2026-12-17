@@ -76,6 +76,35 @@ Example requests:
 
 Metrics are updated every 2 seconds while the window is open. Rubra keeps a single SSH connection per machine and closes it when you minimize or close the app. If the connection drops, it retries on its own. **CPU** is the usage of all cores since the previous reading. The bars change color at 75% and at 90%.
 
+## See what runs on the machine
+
+Click the card to open the machine page. Lists refresh every 5 seconds, and sites every minute.
+
+| Tab | What it shows |
+|---|---|
+| **Containers** | Docker containers, grouped by Compose project |
+| **Services** | systemd services you installed and well-known ones, such as Nginx and PostgreSQL. System services stay hidden until you ask for them |
+| **Sites** | Addresses configured in Nginx, Apache, Caddy and Traefik, with their destinations |
+| **Ports** | Open ports, split between those that accept outside connections and those that only work on the machine itself |
+
+For containers and services, the buttons on the right open live **logs** and **restart** the item, or start it if it is stopped. Rubra asks for confirmation first. System services have no restart button.
+
+The **Sites** tab lists what is configured and does not test whether the site responds. Unusual configurations may not appear.
+
+If the user is not `root`, Rubra uses `sudo` with the saved password. Without it, some items may be missing.
+
+![Machine page with the containers of each project](../images/machine-en.png)
+
+## Use the terminal
+
+The terminal icon on the card, or the **Terminal** tab on the machine page, opens an SSH session without asking for a password.
+
+- `Ctrl+C` copies when text is selected. With no selection, it interrupts the command.
+- `Ctrl+V` pastes.
+- The session stays open while you visit other Rubra pages and ends when you type `exit` or close the app.
+
+What you do in the terminal and on the machine page is not added to History, which is only for assistants.
+
 ## Update Rubra
 
 The installed app looks for new versions when it opens and every 6 hours. When the download finishes, **Update now** appears in the sidebar. When you click it, Rubra closes, updates and opens again. Then close and reopen your assistants, so that they use the new version.

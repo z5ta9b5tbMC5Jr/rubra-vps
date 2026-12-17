@@ -30,6 +30,16 @@ contextBridge.exposeInMainWorld('rubra', {
   installUpdate: () => ipcRenderer.invoke('install-update'),
   copy: (text) => ipcRenderer.invoke('copy', text),
   watch: (active) => ipcRenderer.invoke('watch', active),
+  onOverview: (callback) => subscribe('overview', callback),
+  overview: (id) => ipcRenderer.invoke('overview', id),
+  onLogs: (callback) => subscribe('logs', callback),
+  logs: (target) => ipcRenderer.invoke('logs', target),
+  restart: (target) => ipcRenderer.invoke('restart', target),
+  onTerminal: (callback) => subscribe('terminal', callback),
+  terminalOpen: (target) => ipcRenderer.invoke('terminal-open', target),
+  terminalSend: (message) => ipcRenderer.invoke('terminal-send', message),
+  terminalClose: (id) => ipcRenderer.invoke('terminal-close', id),
+  visit: (site) => ipcRenderer.invoke('visit', site),
   integrate: (options) => ipcRenderer.invoke('integrate', options),
   integrationStatus: () => ipcRenderer.invoke('integration-status')
 });

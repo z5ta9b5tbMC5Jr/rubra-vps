@@ -5,7 +5,7 @@
  * @copyright 2026 Bypass-dev
  * @license MIT
  */
-const { app, BrowserWindow, clipboard, ipcMain, Notification } = require('electron');
+const { app, BrowserWindow, clipboard, ipcMain, Notification, shell } = require('electron');
 const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const { join } = require('node:path');
@@ -66,7 +66,16 @@ function serialized(callback) {
   return operation;
 }
 
-// Runs a backend action that prints one JSON value per line, and restarts it if it stops.
+// Starts a backend action that prints one JSON value per line. Closing its stdin ends it.
+function open(executable, action, input, deliver) {
+  const child = spawn(executable, [backend, action, app.getPath('userData')], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+  child.stdin.on('error', () => {});
+  if (input) child.stdin.write(JSON.stringify(input) + '\n');
+  createInterface({ input: child.stdout }).on('line', line => deliver(JSON.parse(line)));
+  return child;
+}
+
+// Keeps a backend action running and restarts it if it stops.
 function createStream(action, deliver) {
   let child;
   let timer;
@@ -77,33 +86,56 @@ function createStream(action, deliver) {
     child?.kill();
     child = undefined;
   }
-  async function start() {
+  async function start(input) {
     stop();
     const current = generation;
-    const retry = () => { if (current === generation) timer = setTimeout(start, 5000); };
+    const retry = () => { if (current === generation) timer = setTimeout(start, 5000, input); };
     const executable = await rubyPath().catch(() => null);
     if (current !== generation) return;
     if (!executable) return retry();
-    child = spawn(executable, [backend, action, app.getPath('userData')], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
-    child.stdin.on('error', () => {});
+    child = open(executable, action, input, value => { if (current === generation) deliver(value); });
     child.on('error', retry);
     child.on('exit', retry);
-    createInterface({ input: child.stdout }).on('line', line => {
-      if (current === generation) deliver(JSON.parse(line));
-    });
   }
   return { start, stop };
 }
 
-// Metrics only run while the window is visible.
-function createMonitor(window, send) {
-  const metrics = createStream('watch', value => send('metrics', value));
-  let wanted = false;
-  const update = () => wanted && !window.isDestroyed() && !window.isMinimized() ? metrics.start() : metrics.stop();
-  window.on('minimize', metrics.stop);
+// Reads the machines only while the window is visible. Receives what to follow, or nothing to stop.
+function createMonitor(window, action, deliver) {
+  const stream = createStream(action, deliver);
+  let wanted;
+  const update = () => wanted && !window.isDestroyed() && !window.isMinimized() ? stream.start(wanted) : stream.stop();
+  window.on('minimize', stream.stop);
   window.on('restore', update);
-  window.on('closed', metrics.stop);
-  return active => { wanted = active === true; return update(); };
+  window.on('closed', stream.stop);
+  return async input => { wanted = input; await update(); return true; };
+}
+
+// One interactive shell per machine, kept until it ends or the window closes.
+function createTerminals(window, deliver) {
+  const children = new Map();
+  const close = id => { children.get(id)?.kill(); children.delete(id); };
+  window.on('closed', () => [...children.keys()].forEach(close));
+  return {
+    close,
+    async open({ id, cols, rows }) {
+      const executable = await rubyPath();
+      close(id);
+      const child = open(executable, 'terminal', { id, cols, rows }, value => { if (children.get(id) === child) deliver(value); });
+      children.set(id, child);
+      const ended = () => {
+        if (children.get(id) !== child) return;
+        children.delete(id);
+        deliver({ id, closed: true });
+      };
+      child.on('error', ended);
+      // Unlike "exit", "close" waits for the remaining output.
+      child.on('close', ended);
+    },
+    send({ id, ...message }) {
+      children.get(id)?.stdin.write(JSON.stringify(message) + '\n');
+    }
+  };
 }
 
 function reveal(window) {
@@ -168,7 +200,10 @@ if (!app.requestSingleInstanceLock()) {
     });
     handle('list', () => ruby('list'));
     const send = (channel, value) => { if (!window.isDestroyed()) window.webContents.send(channel, value); };
-    const monitor = createMonitor(window, send);
+    const monitor = createMonitor(window, 'watch', value => send('metrics', value));
+    const overview = createMonitor(window, 'overview', value => send('overview', value));
+    const logs = createMonitor(window, 'logs', value => send('logs', value));
+    const terminals = createTerminals(window, value => send('terminal', value));
     // Stays on while minimized: assistants may only ask for approval while the app is open.
     const inbox = createStream('inbox', value => send('events', value));
     window.on('closed', inbox.stop);
@@ -180,7 +215,19 @@ if (!app.requestSingleInstanceLock()) {
     const updater = createUpdater(app, value => send('update', value));
     handle('update-status', () => updater.status());
     handle('install-update', () => { updater.install(); return true; });
-    handle('watch', async (active) => { await monitor(active); return true; });
+    handle('watch', (active) => monitor(active ? {} : null));
+    handle('overview', (id) => overview(id ? { id } : null));
+    handle('logs', (target) => logs(target));
+    handle('restart', (target) => ruby('restart', target));
+    handle('terminal-open', async (target) => { await terminals.open(target); return true; });
+    handle('terminal-send', (message) => { terminals.send(message); return true; });
+    handle('terminal-close', (id) => { terminals.close(id); return true; });
+    handle('visit', async ({ hostname, secure }) => {
+      // Host names come from the VPS, so nothing but a web address may reach the system.
+      if (!/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(hostname)) throw userError('Endereço inválido.');
+      await shell.openExternal(`${secure ? 'https' : 'http'}://${hostname}/`);
+      return true;
+    });
     handle('remove', (id) => serialized(() => ruby('remove', id)));
     handle('save', (profile) => serialized(() => ruby('save', profile, step => send('progress', step))));
     handle('copy', (text) => { clipboard.writeText(String(text)); return true; });

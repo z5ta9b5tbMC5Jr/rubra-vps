@@ -7,9 +7,10 @@
  */
 import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bot, KeyRound, Pencil, Plus, Server } from 'lucide-react';
+import { Bot, KeyRound, Pencil, Plus, Server, SquareTerminal } from 'lucide-react';
 import { Mark } from './brand';
 import { locale, t } from './i18n';
+import { useTerminals } from './terminal';
 import { AccessControl, Button, CopyButton, ease, IconButton, Meter, Spinner } from './ui';
 
 const reveal = {
@@ -29,7 +30,7 @@ function uptime(seconds) {
   return hours ? t('No ar há {count} h', { count: hours }) : t('No ar há {count} min', { count: minutes });
 }
 
-function Health({ health, onReconnect }) {
+export function Health({ health, onReconnect }) {
   if (!health) {
     return <div className="meters loading" role="status" aria-label={t('Consultando a VPS')}>
       {[0, 1, 2].map(index => <div className="meter" key={index}><i/><i/><i/></div>)}
@@ -47,16 +48,24 @@ function Health({ health, onReconnect }) {
   </div>;
 }
 
-function Machine({ machine, health, index, changing, onEdit, onReconnect, onAccess }) {
+export function machineState(machine, health) {
+  if (!machine.configured) return ['pending', t('Configuração pendente')];
+  if (health?.error) return ['down', t('Sem conexão')];
+  if (!health?.data) return ['pending', t('Consultando…')];
+  return ['up', health.data.uptimeSeconds ? uptime(health.data.uptimeSeconds) : t('Conectada')];
+}
+
+function Machine({ machine, health, index, changing, terminal, onOpen, onEdit, onReconnect, onAccess }) {
   const address = `${machine.user}@${machine.host}`;
-  const state = !machine.configured ? ['pending', t('Configuração pendente')] : health?.error ? ['down', t('Sem conexão')]
-    : health?.data ? ['up', health.data.uptimeSeconds ? uptime(health.data.uptimeSeconds) : t('Conectada')] : ['pending', t('Consultando…')];
+  const state = machineState(machine, health);
   const grantedUntil = machine.allowUntil * 1000 > Date.now() && new Date(machine.allowUntil * 1000);
-  return <motion.article className="machine" aria-label={machine.name} layout="position" {...reveal}
+  return <motion.article className={'machine' + (machine.configured ? ' opens' : '')} aria-label={machine.name} layout="position" {...reveal}
     transition={{ duration: .4, delay: Math.min(index, 6) * .05, ease }}>
     <header>
       <span className={'state ' + state[0] + (health?.data ? ' live' : '')}/>
-      <div className="machine-title"><h2>{machine.name}</h2><small>{state[1]}</small></div>
+      <div className="machine-title"><h2>{machine.configured ? <button type="button" onClick={() => onOpen('containers')}>{machine.name}</button> : machine.name}</h2><small>{state[1]}</small></div>
+      {machine.configured && <IconButton className={terminal ? 'active' : ''} label={terminal ? t('Voltar ao terminal de {name}', { name: machine.name }) : t('Abrir terminal de {name}', { name: machine.name })}
+        onClick={() => onOpen('terminal')}><SquareTerminal size={17}/></IconButton>}
       <IconButton label={t('Editar {name}', { name: machine.name })} onClick={onEdit}><Pencil size={15}/></IconButton>
     </header>
     <div className="address"><code>{address}{machine.port !== 22 && <span>:{machine.port}</span>}</code>
@@ -83,14 +92,15 @@ function Empty({ onAdd }) {
   </motion.div>;
 }
 
-export function Machines({ inventory, machines, health, changing, onAdd, onEdit, onReconnect, onAccess, onRetry }) {
+export function Machines({ inventory, machines, health, changing, onAdd, onOpen, onEdit, onReconnect, onAccess, onRetry }) {
+  const terminals = useTerminals();
   if (inventory === 'loading') return <div className="page-state" role="status"><Spinner size={22}/> {t('Abrindo o inventário…')}</div>;
   if (inventory === 'error') {
     return <div className="page-state">{t('Não foi possível abrir o inventário.')} <Button onClick={onRetry}>{t('Tentar de novo')}</Button></div>;
   }
   return <div className="machines"><AnimatePresence>
     {machines.map((machine, index) => <Machine key={machine.id} {...{ machine, index }} health={health[machine.id]}
-      changing={changing === machine.id} onEdit={() => onEdit(machine)} onReconnect={() => onReconnect(machine)}
+      changing={changing === machine.id} terminal={terminals.has(machine.id)} onOpen={tab => onOpen(machine, tab)} onEdit={() => onEdit(machine)} onReconnect={() => onReconnect(machine)}
       onAccess={access => onAccess(machine, access)}/>)}
     {!machines.length && <Empty onAdd={onAdd}/>}
   </AnimatePresence></div>;

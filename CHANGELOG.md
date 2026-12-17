@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.7.0]
+
+### Português
+
+- **Página da máquina:** clique no cartão para ver contêineres, serviços, sites e portas, atualizados sozinhos.
+- **Logs e reinício:** acompanhe em tempo real os logs de um contêiner ou serviço e reinicie-o com um botão.
+- **Terminal integrado:** abra um SSH com um clique, sem digitar a senha. A sessão continua aberta enquanto você usa outras páginas do Rubra.
+- O Rubra não repete mais sozinho a conexão de métricas quando a VPS recusa a chave ou muda de identidade.
+
+Quem usa a 0.5.0 ou mais recente recebe esta versão pelo app. O instalador é para Windows x64 e ainda não tem assinatura digital.
+
+### English
+
+- **Machine page:** click the card to see containers, services, sites and ports, which refresh by themselves.
+- **Logs and restart:** follow the logs of a container or service live and restart it with a button.
+- **Built-in terminal:** open an SSH session with one click, without typing the password. It stays open while you use other Rubra pages.
+- Rubra no longer repeats the metrics connection by itself when the VPS refuses the key or its identity changes.
+
+Users of 0.5.0 or later get this version through the app. The installer is for Windows x64 and is not digitally signed yet.
+
 ## [0.6.0]
 
 ### Português

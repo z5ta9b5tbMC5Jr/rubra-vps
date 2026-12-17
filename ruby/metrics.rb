@@ -8,7 +8,6 @@
 class LiveMetrics
   INTERVAL = 2
   STALL = 12
-  RETRY = [5, 10, 20, 30].freeze
   MARK = 'rubra:'.freeze
   # The remote loop ends by itself on the first write after the connection closes.
   SCRIPT = "pause=1; while :; do if head -n 1 /proc/stat && #{CHECKS['resources']}; " \
@@ -24,28 +23,22 @@ class LiveMetrics
     # The app holds stdin open, so this process never outlives it.
     Thread.new { STDIN.read; exit!(0) }
     @machines.map { |machine| Thread.new { follow(machine) } }.each(&:join)
+    # Ending here would make the app start again and repeat a refused login.
+    sleep
   end
 
   private
 
   def follow(machine)
-    failures = 0
-    loop do
+    Remote.persist(->(message) { report(machine, error: message) }) do |recovered|
       previous = nil
       Remote.follow(machine, Remote.shell(SCRIPT), /^#{MARK}(ok|none)\n/, stall: STALL) do |sample, status|
-        failures = 0
+        recovered.call
         cpu = status == 'ok' ? cpu_times(sample) : nil
         # CPU usage is a difference, so the first sample only sets the starting point.
         report(machine, data: metrics(sample, previous, cpu)) if previous || cpu.nil?
         previous = cpu
       end
-    rescue AccessDenied, IdentityChanged => error
-      # Repeating a refused login could get the user blocked by the server.
-      return report(machine, error: error.message)
-    rescue OperationError => error
-      report(machine, error: error.message)
-      sleep RETRY[[failures, RETRY.length - 1].min]
-      failures += 1
     end
   end
 

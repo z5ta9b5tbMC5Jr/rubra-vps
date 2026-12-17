@@ -74,6 +74,22 @@ class BackendTest < Minitest::Test
     Timeout.timeout(5) { Process.wait(process.pid) }
   end
 
+  # Opens a process that stays on, like the app does, and yields it after sending the first line.
+  def stream(action, input)
+    process = IO.popen([RUBY, BACKEND, action, @data], 'r+', encoding: 'UTF-8')
+    process.puts JSON.generate(input)
+    Timeout.timeout(30) { yield process }
+  ensure
+    process.close_write
+    Timeout.timeout(5) { Process.wait(process.pid) }
+  end
+
+  # Puts a command in front of the real ones on the VPS.
+  def stand_in(name, body)
+    File.binwrite(File.join(@bin, name), "#!/bin/sh\n#{body}\n")
+    File.chmod(0o755, File.join(@bin, name))
+  end
+
   def mcp(name, arguments = {})
     request = JSON.generate(jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: name, arguments: arguments })
     output, errors, = Open3.capture3(RUBY, BACKEND, 'mcp', @data, stdin_data: "#{request}\n")
@@ -192,12 +208,110 @@ class BackendTest < Minitest::Test
     assert_equal 60, data['disk']['availableKiB']
   end
 
+  def test_overview
+    stand_in('docker', <<~'SH')
+      case "$*" in
+        "ps -a "*) printf 'a1\tloja-api-1\tloja:1\trunning\tUp 4 days (healthy)\t127.0.0.1:8090->8080/tcp, 9000/tcp\tloja\tapi\n'
+                   printf 'b2\tmigra\tloja:1\texited\tExited (0) 2 hours ago\t\t\t\n';;
+        "ps -q") echo a1;;
+        inspect*) printf '/loja-api-1\ttraefik.http.routers.a.rule=Host(`t1.exemplo.com`) || Host(`t2.exemplo.com`)\n/loja-api-1\ttraefik.http.routers.a.tls=true\n';;
+      esac
+    SH
+    stand_in('systemctl', <<~'SH')
+      printf 'Id=nginx.service\nDescription=Servidor\nLoadState=loaded\nActiveState=active\nSubState=running\nFragmentPath=/usr/lib/systemd/system/nginx.service\n\n'
+      printf 'Id=loja.service\nDescription=Loja\nLoadState=loaded\nActiveState=failed\nSubState=failed\nFragmentPath=/etc/systemd/system/loja.service\n\n'
+      printf 'Id=dbus.service\nDescription=Bus\nLoadState=loaded\nActiveState=active\nSubState=running\nFragmentPath=/usr/lib/systemd/system/dbus.service\n\n'
+      printf 'Id=nada.service\nDescription=\nLoadState=not-found\nActiveState=inactive\nSubState=dead\nFragmentPath=\n'
+    SH
+    stand_in('ss', <<~'SH')
+      echo 'Netid State Recv-Q Send-Q Local Address:Port Peer Address:Port Process'
+      echo 'tcp LISTEN 0 511 0.0.0.0:443 0.0.0.0:* users:(("nginx",pid=1,fd=5),("nginx",pid=2,fd=5))'
+      echo 'tcp LISTEN 0 511 [::]:443 [::]:* users:(("nginx",pid=1,fd=5))'
+      echo 'tcp LISTEN 0 511 127.0.0.1:8090 0.0.0.0:* users:(("docker-proxy",pid=3,fd=5))'
+      echo 'tcp LISTEN 0 511 *:3000 *:*'
+    SH
+    File.write(File.join(@home, 'nginx.conf'), <<~'CONF')
+      http { # server { server_name comentado.com; }
+        upstream painel { server 127.0.0.1:8090; }
+        server { listen 80; server_name loja.com
+            www.loja.com; return 301 https://$host$request_uri; location ^~ /.well-known/ { root /var/www/acme; } }
+        server { listen 443 ssl; server_name loja.com www.loja.com; if ($host ~ "^a{2}$") { return 404; }
+          location /img/ { proxy_pass http://127.0.0.1:1; } location / { proxy_pass http://painel; } }
+        server { listen 80 default_server; server_name _ localhost "~^x(.+)$"; root /var/www; }
+      }
+    CONF
+    stand_in('nginx', 'cat "$HOME/nginx.conf"')
+    stand_in('apache2ctl', 'printf "*:443 unico.com (/etc/a.conf:1)\\n  port 80 namevhost dois.com (/etc/a.conf:9)\\n  alias www.dois.com\\n"')
+    proxy = ->(address) { [{ handler: 'reverse_proxy', upstreams: [{ dial: address }] }] }
+    routes = [{ match: [{ path: ['/x'] }], handle: proxy.call('outro:1') }, { handle: proxy.call('api:8080') }]
+    site = { match: [{ host: ['c.com'] }], handle: [{ handler: 'subroute', routes: routes }] }
+    File.write(File.join(@home, 'caddy.json'), JSON.generate(apps: { http: { servers: { s: { listen: [':443'], routes: [site] } } } }))
+    stand_in('curl', 'cat "$HOME/caddy.json"')
+
+    data = stream('overview', { id: save['id'] }) { |process| JSON.parse(process.gets) }['data']
+    refute data['limited']
+    assert_equal [%w[loja-api-1 running], %w[migra exited]], data['containers'].map { |entry| entry.values_at('name', 'state') }.sort
+    assert_equal [['dbus.service', true], ['loja.service', false], ['nginx.service', false]], data['services'].map { |entry| entry.values_at('name', 'system') }
+    assert_equal [[443, true, 'nginx'], [3000, true, nil], [8090, false, 'loja-api-1']], data['ports'].map { |entry| entry.values_at('port', 'public', 'owner') }
+    assert_equal [['c.com', true, 'Caddy', 'loja-api-1'], ['dois.com', false, 'Apache', nil], ['loja.com', true, 'Nginx', 'loja-api-1'],
+                  ['t1.exemplo.com', true, 'Traefik', 'loja-api-1'], ['t2.exemplo.com', true, 'Traefik', 'loja-api-1'], ['unico.com', true, 'Apache', nil],
+                  ['www.dois.com', false, 'Apache', nil], ['www.loja.com', true, 'Nginx', 'loja-api-1']],
+                 data['sites'].map { |entry| entry.values_at('host', 'tls', 'server', 'container') }
+  end
+
+  def test_logs_and_restart
+    stand_in('docker', 'if [ "$1" = logs ]; then echo "$*"; printf "olá"; sleep 1; echo " mundo" >&2; else echo "$*" >> "$HOME/feito"; [ "$2" != quebrado ] || { echo "sem imagem" >&2; exit 1; }; fi')
+    id = save['id']
+    lines = stream('logs', { id: id, kind: 'container', name: 'api' }) { |process| Array.new(3) { JSON.parse(process.gets) } }
+    assert lines[0]['started']
+    assert_equal "logs --tail 300 -f api\nolá mundo\n", lines.drop(1).map { |line| line['text'] }.join
+
+    assert_equal({ 'restarted' => true, 'detail' => '' }, call('restart', { id: id, kind: 'container', name: 'api' })['value'])
+    assert_equal({ 'restarted' => false, 'detail' => 'sem imagem' }, call('restart', { id: id, kind: 'container', name: 'quebrado' })['value'])
+    assert_equal "restart api\nrestart quebrado\n", File.read(File.join(@home, 'feito'))
+    [['container', '-f'], ['container', 'a; id'], ['service', 'nginx'], ['service', '--now.service'], ['outro', 'api'], ['container', nil]].each do |kind, name|
+      assert_equal 'Item inválido.', call('restart', { id: id, kind: kind, name: name })['error']
+      assert_equal 'Item inválido.', stream('logs', { id: id, kind: kind, name: name }) { |process| JSON.parse(process.gets) }['error']
+    end
+  end
+
+  def test_restart_uses_sudo_when_it_is_available
+    id = save(user: 'operador')['id']
+    stand_in('systemctl', 'echo "$COMO $*" >> "$HOME/feito"')
+    stand_in('sudo', 'read -r senha; [ "$senha" = "$(cat "$HOME/senha")" ] || exit 1; while [ "$1" != -- ]; do shift; done; shift; COMO=root exec "$@"')
+    [PASSWORD, 'outra'].each do |password|
+      File.binwrite(File.join(@home, 'senha'), password)
+      assert call('restart', { id: id, kind: 'service', name: 'loja@1.service' })['value']['restarted']
+    end
+    assert_equal "root restart loja@1.service\n restart loja@1.service\n", File.read(File.join(@home, 'feito'))
+  end
+
+  def test_terminal
+    output = ''.b
+    closed = stream('terminal', { id: save['id'], cols: 90, rows: 30 }) do |process|
+      assert JSON.parse(process.gets)['open']
+      process.puts JSON.generate(cols: 120, rows: 40)
+      process.puts JSON.generate(data: "echo \"$TAMANHO olá\"; echo erro >&2\nexit\n")
+      loop do
+        line = JSON.parse(process.gets)
+        break line['closed'] unless line['data']
+
+        output << line['data'].unpack1('m0')
+      end
+    end
+    assert closed
+    assert_includes output.force_encoding('UTF-8'), '90x30 olá'
+    assert_includes output, 'erro'
+    assert_equal '120x40', File.read(File.join(@home, 'tamanho'))
+  end
+
   def test_changed_server_identity_is_refused
     saved = save
     port = @port
     stop_server
     start_server(port)
     assert_match(/identidade desta VPS mudou/, watch['error'])
+    assert_match(/identidade desta VPS mudou/, stream('terminal', { id: saved['id'], cols: 80, rows: 24 }) { |process| JSON.parse(process.gets) }['error'])
     assert_match(/identidade desta VPS mudou/, call('save', machine(id: saved['id']))['error'])
   end
 

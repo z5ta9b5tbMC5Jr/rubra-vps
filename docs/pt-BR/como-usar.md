@@ -76,6 +76,35 @@ Exemplos de pedidos:
 
 As métricas são atualizadas a cada 2 segundos enquanto a janela está aberta. O Rubra mantém uma única conexão SSH por máquina e a encerra quando você minimiza ou fecha o app. Se a conexão cair, ele tenta de novo sozinho. **CPU** é o uso de todos os núcleos desde a leitura anterior. As barras mudam de cor a partir de 75% e de 90%.
 
+## Ver o que roda na máquina
+
+Clique no cartão para abrir a página da máquina. As listas são atualizadas a cada 5 segundos, e os sites, a cada minuto.
+
+| Aba | O que mostra |
+|---|---|
+| **Contêineres** | Contêineres do Docker, agrupados por projeto do Compose |
+| **Serviços** | Serviços do systemd instalados por você e os mais conhecidos, como Nginx e PostgreSQL. Os do sistema ficam ocultos até você pedir |
+| **Sites** | Endereços configurados no Nginx, Apache, Caddy e Traefik, com o destino de cada um |
+| **Portas** | Portas abertas, separadas entre as que aceitam conexões de fora e as que só funcionam na própria máquina |
+
+Em contêineres e serviços, os botões à direita abrem os **logs**, em tempo real, e **reiniciam** o item ou iniciam o que está parado. O Rubra pede confirmação antes. Serviços do sistema não têm o botão de reiniciar.
+
+A aba **Sites** lista o que está configurado e não testa se o site responde. Configurações incomuns podem não aparecer.
+
+Se o usuário não for `root`, o Rubra usa o `sudo` com a senha salva. Sem ela, alguns itens podem faltar.
+
+![Página da máquina com os contêineres de cada projeto](../images/machine.png)
+
+## Usar o terminal
+
+O ícone de terminal no cartão, ou a aba **Terminal** na página da máquina, abre uma sessão SSH sem pedir senha.
+
+- `Ctrl+C` copia quando há texto selecionado. Sem seleção, interrompe o comando.
+- `Ctrl+V` cola.
+- A sessão continua aberta enquanto você visita outras páginas do Rubra e termina quando você digita `exit` ou fecha o app.
+
+O que você faz no terminal e na página da máquina não entra no Histórico, que é só dos assistentes.
+
 ## Atualizar o Rubra
 
 O aplicativo instalado procura novas versões ao abrir e a cada 6 horas. Quando o download termina, aparece **Atualizar agora** na barra lateral. Ao clicar, o Rubra fecha, atualiza e abre de novo. Depois, feche e abra os assistentes, para que eles usem a nova versão.

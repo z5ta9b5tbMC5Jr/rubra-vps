@@ -21,6 +21,12 @@ A program running in your account can ask the system to open the same data. That
 
 The assistant name in a request is whatever the assistant reports.
 
+## Machine page and terminal
+
+The machine page and the terminal are only for you. They do not depend on the permission you gave the AI, and no MCP tool gives access to them.
+
+To list the sites, Rubra reads the web servers' configuration on the VPS. Only addresses and destinations reach the interface. Logs may contain sensitive data: they are shown on screen and not saved.
+
 ## Updates
 
 The app checks this repository's GitHub Releases over HTTPS. Before installing, it checks the file against the SHA-512 hash published with it. Since the installer is not digitally signed yet, that check relies on the security of the GitHub account and repository. Installation starts only when you click **Update now**.

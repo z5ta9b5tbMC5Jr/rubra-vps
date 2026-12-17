@@ -27,9 +27,13 @@ Rubra VPS is a desktop app for people who code with AI and need the assistant to
 - **History:** check later what each assistant did on each machine.
 - **Protected credentials:** data is encrypted on your computer, and the MCP tools never return the password or the key.
 - **Live metrics:** CPU, memory, disk and uptime for each VPS.
+- **Machine page:** containers, services, sites and ports, with live logs and a restart button.
+- **Built-in terminal:** open an SSH session with one click, without typing the password.
 - **Automatic registration:** the app finds Codex, Claude Code, Claude Desktop, Cursor, VS Code and Gemini CLI and registers itself in them.
 - **Updates from the app:** new versions download on their own and install when you choose.
 - **English and Portuguese:** the language follows Windows and can be changed in the sidebar.
+
+![Machine page with containers, their states and the buttons for logs and restart](docs/images/machine-en.png)
 
 ![Approval request showing the command the assistant wants to run](docs/images/approval-en.png)
 
@@ -50,7 +54,7 @@ With **full access**, the assistant can run any command the registered user can,
 
 | Guide | Contents |
 |---|---|
-| [Usage](docs/en/usage.md) | Adding machines, permissions, approval, history and updates |
+| [Usage](docs/en/usage.md) | Adding machines, permissions, machine page, terminal and updates |
 | [MCP tools](docs/en/mcp-tools.md) | What assistants can call, and with which parameters |
 | [Security](docs/en/security.md) | What is encrypted, what is trusted and the limits |
 | [Troubleshooting](docs/en/troubleshooting.md) | Error messages and how to fix them |

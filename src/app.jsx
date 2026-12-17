@@ -16,7 +16,9 @@ import { History, Requests, requestTitle } from './activity';
 import { Lockup, Opening } from './brand';
 import { Editor } from './editor';
 import { language, msg, setLanguage, t } from './i18n';
+import { MachinePage } from './machine';
 import { Machines } from './machines';
+import { closeTerminal } from './terminal';
 import { Button, CopyButton, ease, request, Spinner, spring, Toast } from './ui';
 import './style.css';
 
@@ -61,6 +63,7 @@ const guide = [
   [msg('Cadastre a VPS'), msg('Use o IP, o usuário e a senha que o provedor enviou. O Rubra entra uma vez com a senha, instala uma chave SSH exclusiva e testa o acesso. Alguns provedores entregam um arquivo de chave no lugar da senha, e ele também serve.')],
   [msg('Escolha a permissão'), msg('**Consultas** mostra disponibilidade, CPU, memória e disco. **Aprovar** também permite comandos e envios, mas cada um espera a sua resposta no Rubra, que precisa estar aberto. **Total** permite qualquer comando sem perguntar, inclusive apagar dados. Mantenha backups das máquinas liberadas.')],
   [msg('Abra o assistente'), msg('Confira em Assistentes se o seu assistente está conectado. Se ele já estava aberto, feche e abra de novo. Depois, peça o que precisa usando o nome da máquina.')],
+  [msg('Veja a máquina por dentro'), msg('Clique no cartão para ver contêineres, serviços, sites e portas, ler os logs e reiniciar o que precisar. O terminal abre um SSH sem pedir a senha.')],
   [msg('Acompanhe o que foi feito'), msg('O Histórico guarda neste computador, cifrados, os comandos e envios pedidos pelos assistentes. O Rubra oculta as senhas e os tokens que reconhece.')],
   [msg('Confira a identidade'), msg('O Rubra memoriza a identidade do servidor na primeira conexão e bloqueia o acesso se ela mudar. Ao editar uma máquina, compare o código com o do painel do provedor.')]
 ];
@@ -75,6 +78,7 @@ function App() {
   const [stage, setStage] = useState('hidden');
   const [page, setPage] = useState('machines');
   const [theme, setTheme] = useState(() => localStorage.getItem('rubra-theme') === 'light' ? 'light' : 'dark');
+  const [opened, setOpened] = useState(null);
   const [inventory, setInventory] = useState('loading');
   const [machines, setMachines] = useState([]);
   const [health, setHealth] = useState({});
@@ -142,7 +146,7 @@ function App() {
   useLayoutEffect(() => { document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en'; }, [lang]);
   useEffect(() => {
     function shortcut(event) {
-      if (event.ctrlKey && event.key.toLowerCase() === 'n' && ready && inventory === 'ready') {
+      if (event.ctrlKey && event.key.toLowerCase() === 'n' && !event.target.closest?.('.console') && ready && inventory === 'ready') {
         event.preventDefault();
         setPage('machines');
         setEditing(current => current ?? {});
@@ -215,6 +219,8 @@ function App() {
   }
 
   async function removed(machine, revoked) {
+    closeTerminal(machine.id);
+    setOpened(null);
     await load();
     setEditing(null);
     if (revoked) notify(t('{name} foi removida.', { name: machine.name }));
@@ -235,6 +241,8 @@ function App() {
   const pending = (events ?? []).filter(event => event.status === 'pending').length;
   const running = (events ?? []).some(event => event.status === 'running');
 
+  const machine = page === 'machines' && opened && machines.find(entry => entry.id === opened.id);
+
   return <>
     <Opening stage={stage} onStart={start} onFinish={finish}/>
     <Lockup stage={stage}/>
@@ -242,7 +250,7 @@ function App() {
       <div className="titlebar"/>
       <motion.aside initial={false} animate={{ opacity: ready ? 1 : 0, x: ready ? 0 : -14 }} transition={{ delay: ready ? .5 : 0, duration: .4, ease }}>
         <nav aria-label={t('Menu principal')}>{pages.map(([id, label, Icon]) =>
-          <button type="button" key={id} aria-current={page === id ? 'page' : undefined} onClick={() => setPage(id)}>
+          <button type="button" key={id} aria-current={page === id ? 'page' : undefined} onClick={() => { setPage(id); setOpened(null); }}>
             {page === id && <motion.i layoutId="nav" transition={spring}/>}
             <Icon size={17}/><span>{t(label)}</span>
             {id === 'history' && pending > 0 && <b className="pending-count">{pending}</b>}
@@ -260,8 +268,10 @@ function App() {
       <motion.main initial={false} animate={ready ? { y: 0, opacity: 1 } : reduced ? { y: 0, opacity: 0 } : { y: '102%', opacity: 1 }}
         transition={reduced ? { duration: .2 } : { duration: .78, ease: [.65, 0, .15, 1] }}>
         <div className="scroll"><AnimatePresence mode="wait" initial={false}>
-          <motion.div className="page" key={page} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: .1 } }}
+          <motion.div className={'page' + (machine ? ' machine-page' : '')} key={machine ? machine.id : page} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: .1 } }}
             transition={{ duration: .28, ease }}>
+            {machine ? <MachinePage machine={machine} health={health[machine.id]} tab={opened.tab} onTab={tab => setOpened({ id: machine.id, tab })}
+              onBack={() => setOpened(null)} onEdit={() => setEditing({ machine })} onReconnect={() => reconnect(machine)} notify={notify}/> : <>
             <div className="page-header"><div><h1>{t(pages.find(([id]) => id === page)[1])}</h1><p>{subtitle}</p></div>
               {page === 'machines' && machines.length > 0 &&
                 <Button variant="primary" title="Ctrl+N" onClick={() => setEditing({})}><Plus size={17}/> {t('Nova máquina')}</Button>}
@@ -272,11 +282,12 @@ function App() {
                 <Button key="clear" variant="danger" onClick={clearHistory}>{t('Apagar tudo')}</Button></>
                 : <Button key="ask" onClick={() => setClearing(true)}>{t('Limpar histórico')}</Button>)}
             </div>
-            {page === 'machines' && <Machines {...{ inventory, machines, health, changing }} onAdd={() => setEditing({})}
+            {page === 'machines' && <Machines {...{ inventory, machines, health, changing }} onAdd={() => setEditing({})} onOpen={(machine, tab) => setOpened({ id: machine.id, tab })}
               onEdit={machine => setEditing({ machine })} onReconnect={reconnect} onAccess={changeAccess} onRetry={open}/>}
             {page === 'history' && <History events={events}/>}
             {page === 'integrations' && <Assistants {...{ integrations, checking }} onCheck={check}/>}
             {page === 'help' && <Help/>}
+            </>}
           </motion.div>
         </AnimatePresence></div>
         {ready && <Requests events={events ?? []} onDecide={decide}/>}

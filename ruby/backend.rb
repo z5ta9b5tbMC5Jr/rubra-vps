@@ -24,6 +24,9 @@ CHECKS = {
 }.freeze
 
 require_relative 'metrics'
+require_relative 'explorer'
+require_relative 'sites'
+require_relative 'terminal'
 
 def disk(line)
   fields = line.to_s.split
@@ -164,7 +167,7 @@ def serve(gateway)
         versions = %w[2025-11-25 2025-06-18 2025-03-26 2024-11-05]
         version = params['protocolVersion']
         result = { protocolVersion: versions.include?(version) ? version : versions.first,
-                   capabilities: { tools: {} }, serverInfo: { name: 'rubra-vps', version: '0.6.0' } }
+                   capabilities: { tools: {} }, serverInfo: { name: 'rubra-vps', version: '0.7.0' } }
         name = params.dig('clientInfo', 'name')
         gateway.client = name[0, 60] if name.is_a?(String) && !name.empty?
       when 'ping'
@@ -195,6 +198,19 @@ begin
   when 'mcp' then serve(Gateway.new(directory, machines, history))
   when 'inbox' then Inbox.new(directory, history).run
   when 'watch' then LiveMetrics.new(machines.all).run
+  when 'overview', 'logs', 'terminal'
+    # The first line says what to open. The app keeps stdin open after it.
+    input = JSON.parse(STDIN.gets)
+    begin
+      machine = machines.find(input['id'])
+      case action
+      when 'overview' then Explorer.new(machine).overview
+      when 'logs' then Explorer.new(machine).logs(input['kind'], input['name'])
+      else Terminal.new(machine).run(input)
+      end
+    rescue OperationError => error
+      STDOUT.puts JSON.generate(id: input['id'], error: error.message)
+    end
   else
     # Input arrives through stdin because command lines are visible to other processes.
     input = JSON.parse(STDIN.read)
@@ -203,6 +219,7 @@ begin
              when 'save' then machines.save(input) { |step| STDERR.puts "step:#{step}" }
              when 'remove' then machines.remove(input)
              when 'decide' then decide(machines, history, input)
+             when 'restart' then Explorer.new(machines.find(input['id'])).restart(input['kind'], input['name'])
              when 'clear-history' then history.clear
              end
     puts JSON.generate(value: result)
