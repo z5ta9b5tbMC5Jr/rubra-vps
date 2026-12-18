@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.9.0]
+
+### Português
+
+- **Alertas:** com o Rubra aberto, mesmo minimizado, você recebe um aviso do Windows quando o disco passa de 90%, a memória acaba, uma máquina para de responder ou um contêiner ou serviço para. O sino na barra lateral liga e desliga.
+- **Arquivos:** nova aba na página da máquina para navegar, editar, criar, renomear, apagar, enviar e baixar arquivos. Usa o `sudo` quando a senha está salva.
+- **Segurança:** nova aba que mostra a chave exclusiva do Rubra e desativa ou reativa o login por senha do SSH. O Rubra testa a configuração, confere que a chave dele continua entrando e desfaz a mudança se algo falhar.
+
+O instalador é para Windows x64 e ainda não tem assinatura digital.
+
+### English
+
+- **Alerts:** while Rubra is open, even minimized, Windows notifies you when the disk passes 90%, memory runs out, a machine stops responding or a container or service stops. The bell in the sidebar turns them on and off.
+- **Files:** a new tab on the machine page to browse, edit, create, rename, delete, upload and download files. It uses `sudo` when the password is saved.
+- **Security:** a new tab that shows Rubra's own key and turns SSH password login off or back on. Rubra tests the configuration, checks that its key still gets in and undoes the change if anything fails.
+
+The installer is for Windows x64 and is not digitally signed yet.
+
 ## [0.8.0]
 
 ### Português

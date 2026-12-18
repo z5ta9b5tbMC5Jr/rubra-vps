@@ -21,11 +21,15 @@ A program running in your account can ask the system to open the same data. That
 
 The assistant name in a request is whatever the assistant reports.
 
-## Machine page and terminal
+## Machine page, files and terminal
 
-The machine page and the terminal are only for you. They do not depend on the permission you gave the AI, and no MCP tool gives access to them.
+The machine page, files and the terminal are only for you. They do not depend on the permission you gave the AI, and no MCP tool gives access to them.
 
 To list the sites, Rubra reads the web servers' configuration on the VPS. Only addresses and destinations reach the interface. Logs may contain sensitive data: they are shown on screen and not saved.
+
+In files, local paths only come from the Windows dialogs, never from the page. Uploads first go to a private temporary file of the user in `/tmp`, and only then does `sudo` copy them to the destination, so the password and the content never share the same input.
+
+Alerts only read the VPS: memory, disk, `docker ps` and failed services.
 
 ## Updates
 
@@ -54,7 +58,9 @@ If the identity changes, Rubra blocks the connection.
 
 ## What changes on the VPS
 
-Rubra adds one line to `~/.ssh/authorized_keys` and adjusts the permissions of the `.ssh` folder. It does not change `sshd_config`, disable password login or install programs.
+Rubra adds one line to `~/.ssh/authorized_keys` and adjusts the permissions of the `.ssh` folder. It does not install programs.
+
+`sshd_config` only changes if you ask for it in **Security > Turn off password login**. Rubra then writes only `/etc/ssh/sshd_config.d/00-rubra.conf`, tests it with `sshd -t`, reloads SSH and checks with a new connection that its key still gets in. If anything fails, it deletes the file. Deleting that file and reloading SSH undoes everything.
 
 The `sudo` password travels through the standard input of the encrypted connection and does not appear in the process list.
 

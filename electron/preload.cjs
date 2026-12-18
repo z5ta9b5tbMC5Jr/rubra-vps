@@ -39,6 +39,13 @@ contextBridge.exposeInMainWorld('rubra', {
   terminalOpen: (target) => ipcRenderer.invoke('terminal-open', target),
   terminalSend: (message) => ipcRenderer.invoke('terminal-send', message),
   terminalClose: (id) => ipcRenderer.invoke('terminal-close', id),
+  onAlerts: (callback) => subscribe('alerts', callback),
+  alerts: (enabled) => ipcRenderer.invoke('alerts', enabled),
+  files: (input) => ipcRenderer.invoke('files', input),
+  filesDownload: (input) => ipcRenderer.invoke('files-download', input),
+  filesUpload: (input) => ipcRenderer.invoke('files-upload', input),
+  security: (id) => ipcRenderer.invoke('security', id),
+  passwordLogin: (input) => ipcRenderer.invoke('password-login', input),
   visit: (site) => ipcRenderer.invoke('visit', site),
   integrate: (options) => ipcRenderer.invoke('integrate', options),
   integrationStatus: () => ipcRenderer.invoke('integration-status')

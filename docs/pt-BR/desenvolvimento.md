@@ -27,7 +27,7 @@ flowchart LR
   Ruby -- SSH --> VPS["VPS"]
 ```
 
-Cada ação da interface inicia um processo Ruby curto. As métricas usam um processo contínuo, ativo enquanto a janela está visível. A página da máquina, os logs e cada terminal também têm o próprio processo, que termina ao serem fechados. Outro acompanha os pedidos e o histórico enquanto o app está aberto, e a trava que ele mantém indica aos processos MCP que há alguém para aprovar. Cada assistente inicia o próprio processo MCP, que lê as permissões do banco a cada chamada.
+Cada ação da interface inicia um processo Ruby curto. As métricas usam um processo contínuo, ativo enquanto a janela está visível. A página da máquina, os logs e cada terminal também têm o próprio processo, que termina ao serem fechados. Os alertas usam um processo contínuo enquanto o app está aberto, mesmo minimizado, com uma sessão SSH leve por máquina. Outro acompanha os pedidos e o histórico enquanto o app está aberto, e a trava que ele mantém indica aos processos MCP que há alguém para aprovar. Cada assistente inicia o próprio processo MCP, que lê as permissões do banco a cada chamada.
 
 | Caminho | Responsabilidade |
 |---|---|
@@ -44,6 +44,9 @@ Cada ação da interface inicia um processo Ruby curto. As métricas usam um pro
 | `ruby/metrics.rb` | Métricas em tempo real |
 | `ruby/explorer.rb`, `sites.rb` | Página da máquina: contêineres, serviços, sites, portas e logs |
 | `ruby/terminal.rb` | Terminal interativo |
+| `ruby/files.rb` | Aba Arquivos: listar, editar, enviar e baixar |
+| `ruby/watchdog.rb` | Alertas em segundo plano |
+| `ruby/security.rb` | Ligar e desligar o login por senha do SSH |
 | `ruby/vault.rb` | Cifra dos dados |
 | `ruby/stage_runtime.rb` | Ruby incluído no instalador |
 

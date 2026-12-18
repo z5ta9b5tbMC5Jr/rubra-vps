@@ -133,10 +133,8 @@ class Explorer
   # Falls back to the user's own permissions, which may show less.
   def as_root(script)
     Remote.with_key(@machine) do |session|
-      prefix, input = Remote.elevation(session, @machine)
-      @limited = prefix.nil?
-      # Redirecting stdin first keeps the password from the script when sudo did not read it.
-      yield session, "#{prefix}#{Remote.shell("exec </dev/null\n#{script}")}", input
+      command, input, @limited = Remote.privileged(session, @machine, script)
+      yield session, command, input
     end
   end
 

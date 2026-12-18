@@ -95,6 +95,37 @@ Se o usuário não for `root`, o Rubra usa o `sudo` com a senha salva. Sem ela, 
 
 ![Página da máquina com os contêineres de cada projeto](../images/machine.png)
 
+## Gerenciar arquivos
+
+A aba **Arquivos** da página da máquina abre a pasta do usuário. Clique numa pasta para entrar e use o caminho no topo para voltar.
+
+- **Editar:** clique num arquivo de texto de até 1 MB para abrir o editor. `Ctrl+S` salva. O Rubra grava primeiro uma cópia temporária e só depois troca o conteúdo, mantendo o dono e as permissões do arquivo.
+- **Enviar:** **Enviar arquivos** e o ícone de pasta com seta abrem a janela do Windows para escolher o que mandar para a pasta aberta.
+- **Baixar:** arquivos chegam como estão. Pastas chegam compactadas em `.tar.gz`.
+- **Criar, renomear e apagar:** pelos ícones de cada linha. Apagar pede confirmação, e as pastas da raiz do sistema, como `/etc` e `/usr`, não podem ser apagadas.
+
+Com a senha salva no cadastro, o Rubra usa o `sudo` e você pode alterar também arquivos de sistema, como os do Nginx. O que você cria dentro da pasta de outro usuário fica com o dono dessa pasta.
+
+## Receber alertas
+
+Enquanto o Rubra estiver aberto, mesmo minimizado, ele confere cada máquina a cada minuto e avisa com uma notificação do Windows quando:
+
+- o disco passa de 90%;
+- a memória livre fica abaixo de 10% por três minutos seguidos;
+- a máquina fica sem responder por dois minutos ou recusa a chave do Rubra;
+- um contêiner que estava rodando para;
+- um serviço do systemd falha.
+
+O que já estava com problema quando o Rubra abriu não gera aviso, só o que muda depois. Os alertas ativos aparecem no cartão e na página da máquina e somem quando o problema acaba. O sino no canto inferior da barra lateral liga e desliga os alertas.
+
+## Proteger o SSH
+
+A aba **Segurança** mostra a chave exclusiva que o Rubra usa e se a VPS aceita login por senha. Com o login por senha ligado, qualquer pessoa na internet pode tentar adivinhar a senha.
+
+**Desativar login por senha** grava o arquivo `/etc/ssh/sshd_config.d/00-rubra.conf`, testa a configuração com `sshd -t` e recarrega o SSH. Em seguida o Rubra abre uma conexão nova com a chave dele. Se ela falhar, a mudança é desfeita na hora. **Reativar login por senha** apaga o arquivo.
+
+Depois disso, só entra quem tem uma chave autorizada. Se você perder este computador ou reinstalar o Rubra sem a chave, entre pelo console web do provedor e apague o arquivo `00-rubra.conf`. A opção precisa do `sudo`, então salve a senha do usuário no cadastro.
+
 ## Usar o terminal
 
 O ícone de terminal no cartão, ou a aba **Terminal** na página da máquina, abre uma sessão SSH sem pedir senha.
@@ -103,7 +134,7 @@ O ícone de terminal no cartão, ou a aba **Terminal** na página da máquina, a
 - `Ctrl+V` cola.
 - A sessão continua aberta enquanto você visita outras páginas do Rubra e termina quando você digita `exit` ou fecha o app.
 
-O que você faz no terminal e na página da máquina não entra no Histórico, que é só dos assistentes.
+O que você faz no terminal, nos arquivos e na página da máquina não entra no Histórico, que é só dos assistentes.
 
 ## Atualizar o Rubra
 

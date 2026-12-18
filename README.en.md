@@ -29,6 +29,9 @@ Rubra VPS is a desktop app for people who code with AI and need the assistant to
 - **Live metrics:** CPU, memory, disk and uptime for each VPS.
 - **Machine page:** containers, services, sites and ports, with live logs and a restart button.
 - **Built-in terminal:** open an SSH session with one click, without typing the password.
+- **Files:** browse, edit, upload and download files on the VPS without another program.
+- **Alerts:** a Windows notification when the disk fills up, memory runs out, a machine goes down or a container or service stops.
+- **Password login switch:** with one click, only authorized keys can sign in. Rubra checks its own key first and undoes the change if anything goes wrong.
 - **Automatic registration:** the app finds Codex, Claude Code, Claude Desktop, Cursor, VS Code, Gemini CLI and OpenCode and registers itself in them.
 - **Updates from the app:** new versions download on their own and install when you choose.
 - **English and Portuguese:** the language follows Windows and can be changed in the sidebar.

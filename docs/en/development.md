@@ -27,7 +27,7 @@ flowchart LR
   Ruby -- SSH --> VPS["VPS"]
 ```
 
-Each interface action starts a short-lived Ruby process. Metrics use a continuous process that runs while the window is visible. The machine page, the logs and each terminal also have their own process, which ends when they are closed. Another one follows the requests and the history while the app is open, and the lock it holds tells the MCP processes that someone is there to approve. Each assistant starts its own MCP process, which reads the permissions from the database on every call.
+Each interface action starts a short-lived Ruby process. Metrics use a continuous process that runs while the window is visible. The machine page, the logs and each terminal also have their own process, which ends when they are closed. Alerts use a continuous process while the app is open, even minimized, with one light SSH session per machine. Another one follows the requests and the history while the app is open, and the lock it holds tells the MCP processes that someone is there to approve. Each assistant starts its own MCP process, which reads the permissions from the database on every call.
 
 | Path | Responsibility |
 |---|---|
@@ -44,6 +44,9 @@ Each interface action starts a short-lived Ruby process. Metrics use a continuou
 | `ruby/metrics.rb` | Live metrics |
 | `ruby/explorer.rb`, `sites.rb` | Machine page: containers, services, sites, ports and logs |
 | `ruby/terminal.rb` | Interactive terminal |
+| `ruby/files.rb` | Files tab: list, edit, upload and download |
+| `ruby/watchdog.rb` | Background alerts |
+| `ruby/security.rb` | Turning SSH password login off and on |
 | `ruby/vault.rb` | Data encryption |
 | `ruby/stage_runtime.rb` | Ruby runtime bundled with the installer |
 

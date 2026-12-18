@@ -27,6 +27,9 @@ require_relative 'metrics'
 require_relative 'explorer'
 require_relative 'sites'
 require_relative 'terminal'
+require_relative 'watchdog'
+require_relative 'files'
+require_relative 'security'
 
 def disk(line)
   fields = line.to_s.split
@@ -167,7 +170,7 @@ def serve(gateway)
         versions = %w[2025-11-25 2025-06-18 2025-03-26 2024-11-05]
         version = params['protocolVersion']
         result = { protocolVersion: versions.include?(version) ? version : versions.first,
-                   capabilities: { tools: {} }, serverInfo: { name: 'rubra-vps', version: '0.8.0' } }
+                   capabilities: { tools: {} }, serverInfo: { name: 'rubra-vps', version: '0.9.0' } }
         name = params.dig('clientInfo', 'name')
         gateway.client = name[0, 60] if name.is_a?(String) && !name.empty?
       when 'ping'
@@ -198,6 +201,7 @@ begin
   when 'mcp' then serve(Gateway.new(directory, machines, history))
   when 'inbox' then Inbox.new(directory, history).run
   when 'watch' then LiveMetrics.new(machines.all).run
+  when 'alerts' then Watchdog.new(machines.all).run
   when 'overview', 'logs', 'terminal'
     # The first line says what to open. The app keeps stdin open after it.
     input = JSON.parse(STDIN.gets)
@@ -221,6 +225,9 @@ begin
              when 'decide' then decide(machines, history, input)
              when 'restart' then Explorer.new(machines.find(input['id'])).restart(input['kind'], input['name'])
              when 'clear-history' then history.clear
+             when 'files' then Files.new(machines.find(input['id'])).call(input)
+             when 'security' then Security.new(machines.find(input['id'])).status
+             when 'password-login' then Security.new(machines.find(input['id'])).password_login(input['enabled'] == true)
              end
     puts JSON.generate(value: result)
   end

@@ -7,7 +7,7 @@
  */
 import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bot, KeyRound, Pencil, Plus, Server, SquareTerminal } from 'lucide-react';
+import { Bot, KeyRound, Pencil, Plus, Server, SquareTerminal, TriangleAlert } from 'lucide-react';
 import { Mark } from './brand';
 import { locale, t } from './i18n';
 import { useTerminals } from './terminal';
@@ -48,6 +48,27 @@ export function Health({ health, onReconnect }) {
   </div>;
 }
 
+const percent = value => Math.round(value * 100);
+
+// Describes an alert from the background checks.
+export function alertText(alert, name) {
+  switch (alert.key.split(':')[0]) {
+    case 'disk': return t('Disco de {name} em {percent}%', { name, percent: percent(alert.value) });
+    case 'memory': return t('Memória de {name} quase esgotada, {percent}% livre', { name, percent: percent(alert.value) });
+    case 'offline': return t('{name} não responde há alguns minutos', { name });
+    case 'access': return t('{name} recusou o acesso do Rubra', { name });
+    case 'container': return t('O contêiner {item} parou em {name}', { name, item: alert.name });
+    default: return t('O serviço {item} falhou em {name}', { name, item: alert.name.replace(/\.service$/, '') });
+  }
+}
+
+export function Alerts({ alerts, name }) {
+  const list = Object.values(alerts ?? {});
+  if (!list.length) return null;
+  return <ul className="alerts" aria-label={t('Alertas')}>{list.map(alert => <li key={alert.key}><TriangleAlert size={14}/>
+    <span>{alertText(alert, name ?? alert.machine)}</span></li>)}</ul>;
+}
+
 export function machineState(machine, health) {
   if (!machine.configured) return ['pending', t('Configuração pendente')];
   if (health?.error) return ['down', t('Sem conexão')];
@@ -55,7 +76,7 @@ export function machineState(machine, health) {
   return ['up', health.data.uptimeSeconds ? uptime(health.data.uptimeSeconds) : t('Conectada')];
 }
 
-function Machine({ machine, health, index, changing, terminal, onOpen, onEdit, onReconnect, onAccess }) {
+function Machine({ machine, health, alerts, index, changing, terminal, onOpen, onEdit, onReconnect, onAccess }) {
   const address = `${machine.user}@${machine.host}`;
   const state = machineState(machine, health);
   const grantedUntil = machine.allowUntil * 1000 > Date.now() && new Date(machine.allowUntil * 1000);
@@ -72,6 +93,7 @@ function Machine({ machine, health, index, changing, terminal, onOpen, onEdit, o
       <CopyButton label={t('Copiar comando SSH')} text={`ssh ${machine.port === 22 ? '' : `-p ${machine.port} `}${address}`}/></div>
     {machine.configured ? <>
       <Health health={health} onReconnect={onReconnect}/>
+      <Alerts alerts={alerts} name={machine.name}/>
       <footer><div><span><Bot size={15}/> {t('Acesso da IA')}</span>
         {grantedUntil && <span className="granted">{t('Liberada até {time}', { time: grantedUntil.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) })}
           <button type="button" className="link" disabled={changing} onClick={() => onAccess('ask')}>{t('Encerrar')}</button></span>}</div>
@@ -92,14 +114,14 @@ function Empty({ onAdd }) {
   </motion.div>;
 }
 
-export function Machines({ inventory, machines, health, changing, onAdd, onOpen, onEdit, onReconnect, onAccess, onRetry }) {
+export function Machines({ inventory, machines, health, alerts, changing, onAdd, onOpen, onEdit, onReconnect, onAccess, onRetry }) {
   const terminals = useTerminals();
   if (inventory === 'loading') return <div className="page-state" role="status"><Spinner size={22}/> {t('Abrindo o inventário…')}</div>;
   if (inventory === 'error') {
     return <div className="page-state">{t('Não foi possível abrir o inventário.')} <Button onClick={onRetry}>{t('Tentar de novo')}</Button></div>;
   }
   return <div className="machines"><AnimatePresence>
-    {machines.map((machine, index) => <Machine key={machine.id} {...{ machine, index }} health={health[machine.id]}
+    {machines.map((machine, index) => <Machine key={machine.id} {...{ machine, index }} health={health[machine.id]} alerts={alerts[machine.id]}
       changing={changing === machine.id} terminal={terminals.has(machine.id)} onOpen={tab => onOpen(machine, tab)} onEdit={() => onEdit(machine)} onReconnect={() => onReconnect(machine)}
       onAccess={access => onAccess(machine, access)}/>)}
     {!machines.length && <Empty onAdd={onAdd}/>}

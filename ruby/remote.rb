@@ -179,7 +179,8 @@ module Remote
   end
 
   # Runs one command. `input` is a string or an IO streamed to the remote stdin.
-  def run(session, command, timeout:, input: nil)
+  # `output` receives stdout in full instead of the shortened text.
+  def run(session, command, timeout:, input: nil, output: nil)
     stdout = Output.new
     stderr = Output.new
     code = nil
@@ -192,7 +193,7 @@ module Remote
       channel.exec(command) do |active, accepted|
         raise OperationError, 'A VPS recusou a execução do comando.' unless accepted
 
-        active.on_data { |_, data| stdout << data }
+        active.on_data { |_, data| output ? output.write(data) : stdout << data }
         active.on_extended_data { |_, _, data| stderr << data }
         active.on_request('exit-status') { |_, data| code = data.read_long }
         active.on_request('exit-signal') { |_, data| signal = data.read_string }
@@ -294,6 +295,14 @@ module Remote
 
     prefix, input = machine['password'] ? ["sudo -S -p '' -- ", "#{machine['password']}\n"] : ['sudo -n -- ', nil]
     [prefix, input] if run(session, "#{prefix}true", timeout: 15, input: input)['exit_code'] == 0
+  end
+
+  # Wraps a script to run as root when possible. Returns the command, what sudo reads and whether it stayed limited.
+  # Redirecting stdin first keeps the password from the script when sudo did not read it.
+  def privileged(session, machine, script, stdin: false)
+    prefix, input = elevation(session, machine)
+    body = stdin ? script : "exec </dev/null\n#{script}"
+    [prefix ? "#{prefix}#{shell(body)}" : shell(body), input, prefix.nil?]
   end
 
   def clock

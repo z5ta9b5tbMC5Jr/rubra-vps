@@ -95,6 +95,37 @@ If the user is not `root`, Rubra uses `sudo` with the saved password. Without it
 
 ![Machine page with the containers of each project](../images/machine-en.png)
 
+## Manage files
+
+The **Files** tab of the machine page opens the user's folder. Click a folder to enter it and use the path at the top to go back.
+
+- **Edit:** click a text file of up to 1 MB to open the editor. `Ctrl+S` saves. Rubra first writes a temporary copy and only then replaces the contents, keeping the file's owner and permissions.
+- **Upload:** **Upload files** and the folder icon with an arrow open the Windows dialog to choose what to send to the open folder.
+- **Download:** files arrive as they are. Folders arrive packed as `.tar.gz`.
+- **Create, rename and delete:** with the icons on each row. Deleting asks for confirmation, and folders at the system root, such as `/etc` and `/usr`, cannot be deleted.
+
+With the password saved in the machine settings, Rubra uses `sudo` and you can also change system files, such as Nginx's. What you create inside another user's folder belongs to that folder's owner.
+
+## Get alerts
+
+While Rubra is open, even minimized, it checks each machine every minute and shows a Windows notification when:
+
+- the disk passes 90%;
+- free memory stays below 10% for three minutes in a row;
+- the machine does not respond for two minutes or refuses Rubra's key;
+- a container that was running stops;
+- a systemd service fails.
+
+Whatever was already wrong when Rubra opened does not trigger an alert, only what changes afterwards. Active alerts appear on the card and on the machine page and go away when the problem ends. The bell in the bottom corner of the sidebar turns alerts on and off.
+
+## Protect SSH
+
+The **Security** tab shows the dedicated key Rubra uses and whether the VPS accepts password logins. With password login on, anyone on the internet can try to guess the password.
+
+**Turn off password login** writes the file `/etc/ssh/sshd_config.d/00-rubra.conf`, tests the configuration with `sshd -t` and reloads SSH. Rubra then opens a new connection with its key. If it fails, the change is undone right away. **Turn password login back on** deletes the file.
+
+Afterwards, only authorized keys can sign in. If you lose this computer or reinstall Rubra without the key, sign in through your provider's web console and delete the `00-rubra.conf` file. The option needs `sudo`, so save the user's password in the machine settings.
+
 ## Use the terminal
 
 The terminal icon on the card, or the **Terminal** tab on the machine page, opens an SSH session without asking for a password.
@@ -103,7 +134,7 @@ The terminal icon on the card, or the **Terminal** tab on the machine page, open
 - `Ctrl+V` pastes.
 - The session stays open while you visit other Rubra pages and ends when you type `exit` or close the app.
 
-What you do in the terminal and on the machine page is not added to History, which is only for assistants.
+What you do in the terminal, in files and on the machine page is not added to History, which is only for assistants.
 
 ## Update Rubra
 

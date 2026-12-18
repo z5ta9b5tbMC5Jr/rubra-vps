@@ -21,11 +21,15 @@ Um programa executado na sua conta pode pedir ao sistema para abrir os mesmos da
 
 O nome do assistente em um pedido é o que ele mesmo informa.
 
-## Página da máquina e terminal
+## Página da máquina, arquivos e terminal
 
-A página da máquina e o terminal são só para você. Eles não dependem da permissão escolhida para a IA, e nenhuma ferramenta MCP dá acesso a eles.
+A página da máquina, os arquivos e o terminal são só para você. Eles não dependem da permissão escolhida para a IA, e nenhuma ferramenta MCP dá acesso a eles.
 
 Para listar os sites, o Rubra lê na VPS a configuração dos servidores web. Só os endereços e os destinos chegam à interface. Os logs podem conter dados sensíveis: eles aparecem na tela e não são salvos.
+
+Nos arquivos, os caminhos locais vêm só das janelas do Windows, nunca da página. Os envios passam primeiro por um arquivo temporário privado do usuário em `/tmp`, e só depois o `sudo` os copia para o destino, então a senha e o conteúdo nunca dividem a mesma entrada.
+
+Os alertas só leem a VPS: memória, disco, `docker ps` e os serviços com falha.
 
 ## Atualizações
 
@@ -54,7 +58,9 @@ Se a identidade mudar, o Rubra bloqueia a conexão.
 
 ## O que muda na VPS
 
-O Rubra adiciona uma linha a `~/.ssh/authorized_keys` e ajusta as permissões da pasta `.ssh`. Ele não altera o `sshd_config`, não desativa o login por senha e não instala programas.
+O Rubra adiciona uma linha a `~/.ssh/authorized_keys` e ajusta as permissões da pasta `.ssh`. Ele não instala programas.
+
+O `sshd_config` só muda se você pedir em **Segurança > Desativar login por senha**. Nesse caso, o Rubra grava apenas `/etc/ssh/sshd_config.d/00-rubra.conf`, testa com `sshd -t`, recarrega o SSH e confere com uma conexão nova que a chave dele continua entrando. Se algo falhar, ele apaga o arquivo. Apagar esse arquivo e recarregar o SSH desfaz tudo.
 
 A senha do `sudo` segue pela entrada padrão da conexão cifrada e não aparece na lista de processos.
 

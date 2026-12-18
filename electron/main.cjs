@@ -5,7 +5,7 @@
  * @copyright 2026 Bypass-dev
  * @license MIT
  */
-const { app, BrowserWindow, clipboard, ipcMain, Notification, shell } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, ipcMain, Notification, shell } = require('electron');
 const { execFile, spawn } = require('node:child_process');
 const { promisify } = require('node:util');
 const { join } = require('node:path');
@@ -45,9 +45,9 @@ async function rubyPath() {
   return stdout.trim();
 }
 
-async function ruby(action, input, onStep) {
+async function ruby(action, input, onStep, { timeout = 90000, maxBuffer = 1048576 } = {}) {
   const operation = run(await rubyPath(), [backend, action, app.getPath('userData')],
-    { timeout: 90000, maxBuffer: 1048576, windowsHide: true });
+    { timeout, maxBuffer, windowsHide: true });
   // Credentials travel through stdin because command lines are visible to other processes.
   operation.child.stdin.on('error', () => {});
   if (onStep) operation.child.stderr.on('data', data => {
@@ -228,6 +228,30 @@ if (!app.requestSingleInstanceLock()) {
       await shell.openExternal(`${secure ? 'https' : 'http'}://${hostname}/`);
       return true;
     });
+    // Watches every machine while the app is open, minimized included, and warns about problems.
+    const alerts = createStream('alerts', value => send('alerts', value));
+    window.on('closed', alerts.stop);
+    handle('alerts', async (enabled) => { if (enabled) await alerts.start(); else alerts.stop(); return true; });
+    // Local paths only come from the system dialogs, never from the page.
+    const files = (input, limits) => ruby('files', input, null, { timeout: 660000, maxBuffer: 16777216, ...limits });
+    handle('files', (input) => {
+      if (!['list', 'read', 'write', 'create', 'rename', 'delete'].includes(input?.operation)) throw userError('Operação desconhecida.');
+      return files(input);
+    });
+    handle('files-download', async ({ id, path, name, folder }) => {
+      const { canceled, filePath } = await dialog.showSaveDialog(window, {
+        defaultPath: join(app.getPath('downloads'), String(name).replace(/[\\/:*?"<>|]/g, '_') + (folder ? '.tar.gz' : ''))
+      });
+      return canceled || !filePath ? null : files({ id, operation: 'download', path, target: filePath });
+    });
+    handle('files-upload', async ({ id, path, folders }) => {
+      const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+        properties: [folders ? 'openDirectory' : 'openFile', 'multiSelections']
+      });
+      return canceled || !filePaths.length ? null : files({ id, operation: 'upload', path, sources: filePaths });
+    });
+    handle('security', (id) => ruby('security', { id }));
+    handle('password-login', (input) => ruby('password-login', input, null, { timeout: 120000 }));
     handle('remove', (id) => serialized(() => ruby('remove', id)));
     handle('save', (profile) => serialized(() => ruby('save', profile, step => send('progress', step))));
     handle('copy', (text) => { clipboard.writeText(String(text)); return true; });

@@ -8,7 +8,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
-import { BookOpen, Download, History as HistoryIcon, Languages, Moon, Plus, Server, Sun, Unplug, Waypoints } from 'lucide-react';
+import { Bell, BellOff, BookOpen, Download, History as HistoryIcon, Languages, Moon, Plus, Server, Sun, Unplug, Waypoints } from 'lucide-react';
 import '@fontsource-variable/schibsted-grotesk';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import { version } from '../package.json';
@@ -17,7 +17,7 @@ import { Lockup, Opening } from './brand';
 import { Editor } from './editor';
 import { language, msg, setLanguage, t } from './i18n';
 import { MachinePage } from './machine';
-import { Machines } from './machines';
+import { alertText, Machines } from './machines';
 import { closeTerminal } from './terminal';
 import { Button, CopyButton, ease, request, Spinner, spring, Toast } from './ui';
 import './style.css';
@@ -63,7 +63,9 @@ const guide = [
   [msg('Cadastre a VPS'), msg('Use o IP, o usuário e a senha que o provedor enviou. O Rubra entra uma vez com a senha, instala uma chave SSH exclusiva e testa o acesso. Alguns provedores entregam um arquivo de chave no lugar da senha, e ele também serve.')],
   [msg('Escolha a permissão'), msg('**Consultas** mostra disponibilidade, CPU, memória e disco. **Aprovar** também permite comandos e envios, mas cada um espera a sua resposta no Rubra, que precisa estar aberto. **Total** permite qualquer comando sem perguntar, inclusive apagar dados. Mantenha backups das máquinas liberadas.')],
   [msg('Abra o assistente'), msg('Confira em Assistentes se o seu assistente está conectado. Se ele já estava aberto, feche e abra de novo. Depois, peça o que precisa usando o nome da máquina.')],
-  [msg('Veja a máquina por dentro'), msg('Clique no cartão para ver contêineres, serviços, sites e portas, ler os logs e reiniciar o que precisar. O terminal abre um SSH sem pedir a senha.')],
+  [msg('Veja a máquina por dentro'), msg('Clique no cartão para ver contêineres, serviços, sites e portas, ler os logs e reiniciar o que precisar. Em **Arquivos** você navega, edita, envia e baixa arquivos. O terminal abre um SSH sem pedir a senha.')],
+  [msg('Receba alertas'), msg('Com o Rubra aberto, mesmo minimizado, você recebe um aviso do Windows quando o disco passa de 90%, a memória acaba, uma máquina para de responder ou um contêiner ou serviço para. O sino no canto inferior liga e desliga os alertas.')],
+  [msg('Proteja o SSH'), msg('Em **Segurança**, desative o login por senha. Assim só entra quem tem uma chave autorizada, como a do Rubra, e robôs que tentam adivinhar senhas ficam de fora.')],
   [msg('Acompanhe o que foi feito'), msg('O Histórico guarda neste computador, cifrados, os comandos e envios pedidos pelos assistentes. O Rubra oculta as senhas e os tokens que reconhece.')],
   [msg('Confira a identidade'), msg('O Rubra memoriza a identidade do servidor na primeira conexão e bloqueia o acesso se ela mudar. Ao editar uma máquina, compare o código com o do painel do provedor.')]
 ];
@@ -91,6 +93,8 @@ function App() {
   const [clearing, setClearing] = useState(false);
   const [update, setUpdate] = useState(null);
   const [lang, setLang] = useState(language);
+  const [alerts, setAlerts] = useState({});
+  const [alerting, setAlerting] = useState(() => localStorage.getItem('rubra-alerts') !== 'off');
   const announced = useRef(new Set());
   const sequence = useRef(0);
   const ready = stage === 'ready';
@@ -102,13 +106,21 @@ function App() {
   const watch = useCallback(list => {
     request('watch', list.some(machine => machine.configured)).catch(() => {});
   }, []);
+  // The background checks start over with each new list, so their alerts do too.
+  const inventoryList = useRef([]);
+  const guard = useCallback((list, enabled) => {
+    inventoryList.current = list;
+    setAlerts({});
+    request('alerts', enabled && list.some(machine => machine.configured)).catch(() => {});
+  }, []);
 
   const load = useCallback(async () => {
     const list = await request('list');
     setMachines(list);
     setInventory('ready');
     watch(list);
-  }, [watch]);
+    guard(list, localStorage.getItem('rubra-alerts') !== 'off');
+  }, [watch, guard]);
 
   const open = useCallback(() => {
     setInventory('loading');
@@ -118,6 +130,18 @@ function App() {
   useEffect(() => window.rubra.onMetrics(({ id, data, error }) =>
     setHealth(current => ({ ...current, [id]: { data, error } }))), []);
   useEffect(open, [open]);
+  useEffect(() => window.rubra.onAlerts(alert => {
+    const { id, key, active } = alert;
+    setAlerts(current => {
+      const { [key]: _, ...others } = current[id] ?? {};
+      return { ...current, [id]: active ? { ...others, [key]: alert } : others };
+    });
+    if (!active) return;
+    const name = inventoryList.current.find(machine => machine.id === id)?.name ?? alert.name;
+    const text = alertText(alert, name);
+    setToast({ id: ++sequence.current, message: text, error: true });
+    request('attention', { title: t('Alerta do Rubra'), body: text }).catch(() => {});
+  }), []);
   useEffect(() => {
     const stop = window.rubra.onEvents(setEvents);
     request('followEvents').catch(() => {});
@@ -187,6 +211,14 @@ function App() {
     } catch (error) {
       notify(error.message, true);
     }
+  }
+
+  function toggleAlerts() {
+    const next = !alerting;
+    localStorage.setItem('rubra-alerts', next ? 'on' : 'off');
+    setAlerting(next);
+    guard(machines, next);
+    notify(next ? t('Alertas ativados.') : t('Alertas desativados.'));
   }
 
   function changeLanguage() {
@@ -261,6 +293,9 @@ function App() {
           <p>{running ? t('Aguardando o comando em execução terminar.') : t('Depois, feche e abra os assistentes.')}</p>
           <button type="button" disabled={running} onClick={() => request('installUpdate').catch(error => notify(error.message, true))}><Download size={14}/> {t('Atualizar agora')}</button></section>}
         <div className="aside-footer"><div><button type="button" lang={lang === 'pt' ? 'en' : 'pt-BR'} onClick={changeLanguage}><Languages size={16}/> {lang === 'pt' ? 'English' : 'Português'}</button>
+          <button type="button" aria-pressed={alerting} aria-label={alerting ? t('Desativar alertas') : t('Ativar alertas')}
+            title={alerting ? t('Alertas ativados: avisa quando o disco enche, a memória acaba, uma máquina cai ou um contêiner ou serviço para.') : t('Alertas desativados')}
+            onClick={toggleAlerts}>{alerting ? <Bell size={16}/> : <BellOff size={16}/>}</button>
           <button type="button" aria-label={theme === 'dark' ? t('Usar tema claro') : t('Usar tema escuro')} title={theme === 'dark' ? t('Usar tema claro') : t('Usar tema escuro')}
             onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={16}/> : <Moon size={16}/>}</button></div>
           <span>{t('v{version} por Bypass-dev', { version })}</span></div>
@@ -270,7 +305,7 @@ function App() {
         <div className="scroll"><AnimatePresence mode="wait" initial={false}>
           <motion.div className={'page' + (machine ? ' machine-page' : '')} key={machine ? machine.id : page} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: .1 } }}
             transition={{ duration: .28, ease }}>
-            {machine ? <MachinePage machine={machine} health={health[machine.id]} tab={opened.tab} onTab={tab => setOpened({ id: machine.id, tab })}
+            {machine ? <MachinePage machine={machine} health={health[machine.id]} alerts={alerts[machine.id]} tab={opened.tab} onTab={tab => setOpened({ id: machine.id, tab })}
               onBack={() => setOpened(null)} onEdit={() => setEditing({ machine })} onReconnect={() => reconnect(machine)} notify={notify}/> : <>
             <div className="page-header"><div><h1>{t(pages.find(([id]) => id === page)[1])}</h1><p>{subtitle}</p></div>
               {page === 'machines' && machines.length > 0 &&
@@ -282,7 +317,7 @@ function App() {
                 <Button key="clear" variant="danger" onClick={clearHistory}>{t('Apagar tudo')}</Button></>
                 : <Button key="ask" onClick={() => setClearing(true)}>{t('Limpar histórico')}</Button>)}
             </div>
-            {page === 'machines' && <Machines {...{ inventory, machines, health, changing }} onAdd={() => setEditing({})} onOpen={(machine, tab) => setOpened({ id: machine.id, tab })}
+            {page === 'machines' && <Machines {...{ inventory, machines, health, alerts, changing }} onAdd={() => setEditing({})} onOpen={(machine, tab) => setOpened({ id: machine.id, tab })}
               onEdit={machine => setEditing({ machine })} onReconnect={reconnect} onAccess={changeAccess} onRetry={open}/>}
             {page === 'history' && <History events={events}/>}
             {page === 'integrations' && <Assistants {...{ integrations, checking }} onCheck={check}/>}

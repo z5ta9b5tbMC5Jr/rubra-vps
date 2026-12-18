@@ -29,6 +29,9 @@ O Rubra VPS é um aplicativo desktop para quem programa com IA e precisa que o a
 - **Métricas em tempo real:** CPU, memória, disco e tempo no ar de cada VPS.
 - **Página da máquina:** contêineres, serviços, sites e portas, com logs em tempo real e botão de reiniciar.
 - **Terminal integrado:** abra um SSH com um clique, sem digitar a senha.
+- **Arquivos:** navegue, edite, envie e baixe arquivos da VPS sem outro programa.
+- **Alertas:** aviso do Windows quando o disco enche, a memória acaba, uma máquina cai ou um contêiner ou serviço para.
+- **Login por senha desativável:** com um clique, só entra quem tem uma chave autorizada. O Rubra confere a própria chave antes e desfaz se algo der errado.
 - **Registro automático:** o app encontra Codex, Claude Code, Claude Desktop, Cursor, VS Code, Gemini CLI e OpenCode e se registra neles.
 - **Atualização pelo app:** as novas versões são baixadas sozinhas e instaladas quando você quiser.
 - **Português e inglês:** o idioma segue o do Windows e pode ser trocado na barra lateral.

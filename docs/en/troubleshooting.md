@@ -31,6 +31,18 @@
 
 **The command reaches the time limit:** ask the assistant to run the task in the background and follow its log. The MCP client may also have its own limit.
 
+## Alerts, files and security
+
+**No alerts arrive:** Rubra has to be open, even minimized, and the bell in the sidebar has to be on. Also check that Windows notifications are allowed for Rubra VPS in Settings > System > Notifications.
+
+**An old problem did not trigger an alert:** this is on purpose. Whatever was already wrong when Rubra opened stays quiet, and only changes after that trigger alerts.
+
+**Files says "no administrator access":** save the user's password in the machine settings so Rubra can use `sudo`.
+
+**A file does not open in the editor:** the editor only opens text up to 1 MB. Download other files.
+
+**I turned off password login and need it back:** open **Security** and click **Turn password login back on**. Without Rubra, sign in through your provider's web console, delete `/etc/ssh/sshd_config.d/00-rubra.conf` and run `systemctl reload ssh`.
+
 ## Windows warns about the installer
 
 The installer is not digitally signed yet. Before running it, check that the file is the one built by GitHub Actions:

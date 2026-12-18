@@ -478,6 +478,160 @@ class BackendTest < Minitest::Test
     assert_match(/destino absoluto/, mcp('enviar_arquivos', id: id, origem: source, destino: 'relativo'))
   end
 
+  def files(id, operation, values = {})
+    call('files', { id: id, operation: operation }.merge(values))
+  end
+
+  def test_files
+    id = save['id']
+    listing = files(id, 'list')['value']
+    home = listing['path']
+    assert home.start_with?('/')
+    refute listing['limited']
+
+    assert_equal "#{home}/pasta", files(id, 'create', path: home, name: 'pasta', folder: true)['value']['path']
+    files(id, 'create', path: "#{home}/pasta", name: 'nota.txt')
+    assert_equal 'Já existe um item com esse nome.', files(id, 'create', path: home, name: 'pasta', folder: true)['error']
+    assert files(id, 'write', path: "#{home}/pasta/nota.txt", content: "olá\nmundo\n")['value']['saved']
+    assert_equal "olá\nmundo\n", File.read(File.join(@home, 'pasta', 'nota.txt'), encoding: 'UTF-8')
+    assert_equal "olá\nmundo\n", files(id, 'read', path: "#{home}/pasta/nota.txt")['value']['content']
+    entries = files(id, 'list', path: "#{home}/pasta/")['value']['entries']
+    assert_equal [['nota.txt', false, 11]], entries.map { |entry| entry.values_at('name', 'folder', 'size') }
+
+    File.binwrite(File.join(@home, 'imagem.bin'), "\x89PNG\0\x01".b)
+    assert_match(/não é texto/, files(id, 'read', path: "#{home}/imagem.bin")['error'])
+    assert_match(/não encontrado/, files(id, 'read', path: "#{home}/nada")['error'])
+
+    assert_equal "#{home}/pasta/novo nome.txt", files(id, 'rename', path: "#{home}/pasta/nota.txt", name: 'novo nome.txt')['value']['path']
+    assert_path_exists File.join(@home, 'pasta', 'novo nome.txt')
+
+    source = File.join(@root, 'local')
+    FileUtils.mkdir_p(File.join(source, 'site', 'css'))
+    content = Random.bytes(2_000_000)
+    File.binwrite(File.join(source, 'site', 'css', 'a.bin'), content)
+    File.write(File.join(source, 'leia.txt'), 'oi')
+    assert_equal 2, files(id, 'upload', path: "#{home}/pasta", sources: [File.join(source, 'site'), File.join(source, 'leia.txt')])['value']['sent']
+    assert_equal content, File.binread(File.join(@home, 'pasta', 'site', 'css', 'a.bin'))
+    assert_equal 'oi', File.read(File.join(@home, 'pasta', 'leia.txt'))
+
+    target = File.join(@root, 'baixado.bin')
+    assert_equal content.bytesize, files(id, 'download', path: "#{home}/pasta/site/css/a.bin", target: target)['value']['bytes']
+    assert_equal content, File.binread(target)
+    archive = File.join(@root, 'site.tar.gz')
+    files(id, 'download', path: "#{home}/pasta/site", target: archive)
+    assert_equal "\x1f\x8b".b, File.binread(archive, 2)
+    assert_match(/não foi possível baixar/i, files(id, 'download', path: "#{home}/nada", target: File.join(@root, 'x'))['error'])
+    refute_path_exists File.join(@root, 'x')
+    refute_path_exists File.join(@root, 'x.rubra-parcial')
+
+    assert files(id, 'delete', path: "#{home}/pasta")['value']['deleted']
+    refute_path_exists File.join(@home, 'pasta')
+    assert_match(/raiz do sistema/, files(id, 'delete', path: '/etc')['error'])
+    ['relativo', "/a\nb", nil].each { |path| assert_equal 'Caminho inválido.', files(id, 'read', path: path)['error'] }
+    ['', 'a/b', '..'].each { |name| assert_equal 'Nome inválido.', files(id, 'create', path: home, name: name)['error'] }
+    assert_match(/não encontrada/, files(id, 'list', path: "#{home}/nenhuma")['error'])
+  end
+
+  def test_files_use_sudo_without_mixing_the_password_into_the_content
+    id = save(user: 'operador')['id']
+    File.binwrite(File.join(@home, 'senha'), PASSWORD)
+    stand_in('sudo', 'read -r senha; [ "$senha" = "$(cat "$HOME/senha")" ] || exit 1; while [ "$1" != -- ]; do shift; done; shift; touch "$HOME/usou-sudo"; exec "$@"')
+    listing = files(id, 'list')['value']
+    refute listing['limited']
+    assert files(id, 'write', path: "#{listing['path']}/config.conf", content: "porta 80\n")['value']['saved']
+    assert_equal "porta 80\n", File.read(File.join(@home, 'config.conf'))
+    assert_path_exists File.join(@home, 'usou-sudo')
+  end
+
+  def test_alerts_start_with_what_is_already_wrong_on_disk_only
+    stand_in('df', 'echo "Filesystem 1024-blocks Used Available Capacity Mounted"; echo "/dev/sda1 100 95 5 95% /"')
+    stand_in('docker', 'printf "web\texited\napi\trunning\n"')
+    stand_in('systemctl', 'echo "certbot.service loaded failed failed Certbot"')
+    id = save['id']
+    alert = stream('alerts', {}) { |process| JSON.parse(process.gets) }
+    assert_equal [id, 'disk', true, 0.95], alert.values_at('id', 'key', 'active', 'value')
+  end
+
+  def test_alert_rules
+    require_relative '../ruby/remote'
+    require_relative '../ruby/watchdog'
+    alerts = []
+    judge = Watchdog::Judge.new { |alert| alerts << alert.values_at(:key, :active) }
+    sample = lambda do |values = {}|
+      judge.sample({ disk: 0.5, memory: 0.5, containers: { 'web' => 'running', 'db' => 'exited' }, services: ['velho.service'] }.merge(values), 0)
+    end
+    sample.call
+    assert_empty alerts
+    sample.call(containers: { 'web' => 'exited', 'db' => 'exited' }, services: %w[velho.service loja.service])
+    assert_equal [['container:web', true], ['service:loja.service', true]], alerts.shift(2)
+    sample.call(disk: 0.91)
+    assert_equal [['disk', true], ['container:web', false], ['service:loja.service', false]], alerts.shift(3)
+    sample.call(disk: 0.87)
+    assert_empty alerts
+    sample.call(disk: 0.8)
+    assert_equal [['disk', false]], alerts.shift(1)
+    2.times { sample.call(memory: 0.05) }
+    assert_empty alerts
+    sample.call(memory: 0.05)
+    assert_equal [['memory', true]], alerts.shift(1)
+    sample.call(memory: 0.2)
+    assert_equal [['memory', false]], alerts.shift(1)
+    judge.failure('caiu', refused: false, now: 100)
+    judge.failure('caiu', refused: false, now: 200)
+    assert_empty alerts
+    judge.failure('caiu', refused: false, now: 230)
+    assert_equal [['offline', true]], alerts.shift(1)
+    sample.call
+    assert_equal [['offline', false]], alerts.shift(1)
+    judge.failure('recusou', refused: true)
+    assert_equal [['access', true]], alerts
+  end
+
+  def test_password_login
+    ssh = File.join(@root, 'ssh')
+    FileUtils.mkdir_p(File.join(ssh, 'sshd_config.d'))
+    File.write(File.join(ssh, 'sshd_config'), "Include sshd_config.d/*.conf\nPasswordAuthentication yes\n")
+    rule = File.join(ssh, 'sshd_config.d', '00-rubra.conf')
+    stand_in('sshd', <<~SH)
+      [ "$1" = -t ] && exit 0
+      if [ -f "#{rule}" ] && [ ! -f "$HOME/teimoso" ]; then echo "passwordauthentication no"; echo "kbdinteractiveauthentication no"
+      else echo "passwordauthentication yes"; echo "kbdinteractiveauthentication no"; fi
+    SH
+    stand_in('systemctl', 'echo "$*" >> "$HOME/recargas"')
+    ENV['RUBRA_TEST_SSH_DIRECTORY'] = ssh
+    id = save['id']
+    status = call('security', { id: id })['value']
+    assert_equal [true, true, false, false], status.values_at('password', 'supported', 'managed', 'limited')
+    assert_match(/\ASHA256:/, status['key'])
+
+    off = call('password-login', { id: id, enabled: false })['value']
+    assert_equal [false, true], off.values_at('password', 'managed')
+    assert_includes File.read(rule), 'PasswordAuthentication no'
+    assert_equal "reload ssh\n", File.read(File.join(@home, 'recargas'))
+
+    on = call('password-login', { id: id, enabled: true })['value']
+    assert_equal [true, false], on.values_at('password', 'managed')
+    refute_path_exists rule
+
+    FileUtils.touch(File.join(@home, 'teimoso'))
+    assert_match(/Outra regra/, call('password-login', { id: id, enabled: false })['error'])
+    refute_path_exists rule
+    File.delete(File.join(@home, 'teimoso'))
+
+    File.write(File.join(ssh, 'sshd_config'), "PasswordAuthentication yes\n")
+    assert_match(/sshd_config\.d/, call('password-login', { id: id, enabled: false })['error'])
+    refute_path_exists rule
+  ensure
+    ENV.delete('RUBRA_TEST_SSH_DIRECTORY')
+  end
+
+  def test_password_login_needs_administrator_rights
+    id = save(user: 'operador')['id']
+    stand_in('sudo', 'exit 1')
+    assert call('security', { id: id })['value']['limited']
+    assert_match(/sudo/, call('password-login', { id: id, enabled: false })['error'])
+  end
+
   def test_migrates_plain_profiles
     database = SQLite3::Database.new(File.join(@data, 'profiles.sqlite3'))
     database.execute('CREATE TABLE profiles (id TEXT, name TEXT, host TEXT, user TEXT, port INTEGER, enabled INTEGER)')

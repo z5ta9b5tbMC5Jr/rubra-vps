@@ -9,11 +9,14 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, ExternalLink, Lock, Pencil, Play, RotateCw, ScrollText, SquareTerminal } from 'lucide-react';
 import { locale, msg, t } from './i18n';
-import { Health, machineState } from './machines';
+import { Alerts, Health, machineState } from './machines';
+import { Files } from './files';
+import { Security } from './security';
 import { Terminal, useTerminals } from './terminal';
 import { Button, CopyButton, IconButton, request, Spinner, spring } from './ui';
 
-const tabs = [['containers', msg('Contêineres')], ['services', msg('Serviços')], ['sites', msg('Sites')], ['ports', msg('Portas')]];
+const tabs = [['containers', msg('Contêineres')], ['services', msg('Serviços')], ['sites', msg('Sites')], ['ports', msg('Portas')],
+  ['files', msg('Arquivos')], ['security', msg('Segurança')]];
 const LOG_LIMIT = 400000;
 
 const containerStates = {
@@ -155,7 +158,7 @@ function Logs({ machine, target, onClose }) {
   </section>;
 }
 
-export function MachinePage({ machine, health, tab, onTab, onBack, onEdit, onReconnect, notify }) {
+export function MachinePage({ machine, health, alerts, tab, onTab, onBack, onEdit, onReconnect, notify }) {
   const [overview, setOverview] = useState({});
   const [logs, setLogs] = useState(null);
   const [busy, setBusy] = useState(null);
@@ -195,13 +198,14 @@ export function MachinePage({ machine, health, tab, onTab, onBack, onEdit, onRec
     <div className="page-header"><IconButton label={t('Voltar às máquinas')} onClick={onBack}><ArrowLeft size={18}/></IconButton>
       <div><h1>{machine.name}</h1><p className="machine-line"><span className={'state ' + tone}/>{state}<code>{address}</code></p></div>
       <IconButton label={t('Editar {name}', { name: machine.name })} onClick={onEdit}><Pencil size={16}/></IconButton></div>
-    {tab !== 'terminal' && !logs && <Health health={health} onReconnect={onReconnect}/>}
+    {tab !== 'terminal' && !logs && <><Health health={health} onReconnect={onReconnect}/><Alerts alerts={alerts} name={machine.name}/></>}
     <div className="tabs" role="group" aria-label={t('Seções da máquina')}>{[...tabs, ['terminal', msg('Terminal')]].map(([id, label]) =>
       <button type="button" key={id} aria-pressed={tab === id} onClick={() => select(id)}>
         {id === 'terminal' && <SquareTerminal size={16}/>}{t(label)}{data?.[id] && <b>{id === 'services' ? data[id].filter(item => !item.system).length : data[id].length}</b>}
         {id === 'terminal' && terminals.has(machine.id) && <span className="state up" role="img" aria-label={t('Aberto')}/>}
         {tab === id && <motion.i layoutId="tab" transition={spring}/>}</button>)}</div>
-    {tab === 'terminal' ? <Terminal machine={machine}/> : logs ? <Logs machine={machine} target={logs} onClose={() => setLogs(null)}/> : <>
+    {tab === 'terminal' ? <Terminal machine={machine}/> : tab === 'files' ? <Files machine={machine} notify={notify}/>
+      : tab === 'security' ? <Security machine={machine} notify={notify}/> : logs ? <Logs machine={machine} target={logs} onClose={() => setLogs(null)}/> : <>
       {error && <p className="notice" role="alert">{t(error)}</p>}
       {data?.limited && <p className="notice">{t('Sem acesso de administrador nesta máquina, alguns itens podem não aparecer. Salve a senha do usuário no cadastro para o Rubra usar o sudo.')}</p>}
       {!data ? !error && <div className="page-state" role="status"><Spinner size={22}/> {t('Lendo a máquina…')}</div>

@@ -35,6 +35,18 @@
 
 **O comando atinge o tempo limite:** peça ao assistente para executar a tarefa em segundo plano e acompanhar o log. O cliente MCP também pode ter um limite próprio.
 
+## Alertas, arquivos e segurança
+
+**Não chegam alertas:** o Rubra precisa estar aberto, mesmo minimizado, e o sino da barra lateral precisa estar ligado. Confira também se as notificações do Windows estão permitidas para o Rubra VPS em Configurações > Sistema > Notificações.
+
+**Um problema antigo não gerou alerta:** é de propósito. O que já estava errado quando o Rubra abriu fica quieto, e só as mudanças depois disso geram aviso.
+
+**Arquivos diz "sem acesso de administrador":** salve a senha do usuário no cadastro para o Rubra usar o `sudo`.
+
+**Não consigo abrir um arquivo no editor:** o editor abre só texto de até 1 MB. Baixe os outros arquivos.
+
+**Desativei o login por senha e preciso dele de volta:** abra **Segurança** e clique em **Reativar login por senha**. Sem o Rubra, entre pelo console web do provedor, apague `/etc/ssh/sshd_config.d/00-rubra.conf` e rode `systemctl reload ssh`.
+
 ## O Windows alerta sobre o instalador
 
 O instalador ainda não tem assinatura digital. Antes de executar, confira se o arquivo é o mesmo gerado pelo GitHub Actions:
