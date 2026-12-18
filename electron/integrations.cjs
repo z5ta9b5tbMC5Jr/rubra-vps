@@ -15,7 +15,7 @@ const { applyEdits, modify, parse: parseJson } = require('jsonc-parser');
 const exec = promisify(execFile);
 const WINDOWS = process.platform === 'win32';
 const SERVER = 'rubra-vps';
-const CLIENTS = ['codex', 'claude', 'desktop', 'cursor', 'vscode', 'gemini'];
+const CLIENTS = ['codex', 'claude', 'desktop', 'cursor', 'vscode', 'gemini', 'opencode'];
 
 async function exists(path, directory = false) {
   if (!path) return false;
@@ -107,21 +107,42 @@ function object(value) {
   return value && typeof value === 'object' && !Array.isArray(value);
 }
 
+// `section` is the path of the object that holds the servers, such as ['mcpServers'].
 function jsonConfig(raw, section) {
   const errors = [];
   const config = raw?.trim() ? parseJson(raw.replace(/^\uFEFF/, ''), errors, { allowTrailingComma: true }) : {};
-  if (errors.length || !object(config) || (section in config && !object(config[section]))) throw new Error('Invalid configuration');
+  const valid = !errors.length && object(config) && [...[section].flat().keys()].every(index => {
+    const value = [section].flat().slice(0, index + 1).reduce((current, key) => current?.[key], config);
+    return value === undefined || object(value);
+  });
+  if (!valid) throw new Error('Invalid configuration');
   return config;
 }
 
+const servers = (config, section) => section.reduce((current, key) => current?.[key], config);
+
 // Adds only Rubra's entry and keeps the comments.
-function replaceJson(original, server) {
+function replaceJson(original, server, section = ['mcpServers']) {
   const text = original?.trim() ? original.replace(/^\uFEFF/, '') : '{}\n';
   const formattingOptions = { insertSpaces: true, tabSize: 2, eol: text.includes('\r\n') ? '\r\n' : '\n' };
-  const next = applyEdits(text, modify(text, ['mcpServers', SERVER], server, { formattingOptions }));
-  const before = jsonConfig(text, 'mcpServers');
-  const expected = { ...before, mcpServers: { ...before.mcpServers, [SERVER]: server } };
-  if (!isDeepStrictEqual(jsonConfig(next, 'mcpServers'), expected)) throw new Error('Invalid MCP configuration');
+  const next = applyEdits(text, modify(text, [...section, SERVER], server, { formattingOptions }));
+  const without = config => {
+    const copy = structuredClone(config);
+    const parent = servers(copy, section);
+    if (parent) delete parent[SERVER];
+    // The sections created for the entry do not count as a change.
+    for (let depth = section.length; depth > 0; depth -= 1) {
+      const holder = depth === 1 ? copy : servers(copy, section.slice(0, depth - 1));
+      const key = section[depth - 1];
+      if (object(holder?.[key]) && !Object.keys(holder[key]).length) delete holder[key];
+    }
+    return copy;
+  };
+  const before = jsonConfig(text, section);
+  const after = jsonConfig(next, section);
+  if (!isDeepStrictEqual(servers(after, section)?.[SERVER], server) || !isDeepStrictEqual(without(after), without(before))) {
+    throw new Error('Invalid MCP configuration');
+  }
   return next;
 }
 
@@ -153,11 +174,13 @@ function stale(config) {
 }
 
 // Returns the final state, or null when the entry must be written.
-function inspect(servers, entry, force, disabled = false) {
-  if (!Object.hasOwn(servers ?? {}, SERVER)) return null;
-  const current = servers[SERVER];
-  if (matches(current, entry)) return disabled || current.enabled === false ? 'disabled' : 'ready';
-  return force || stale(current) ? null : 'conflict';
+async function inspect(list, entry, force, disabled = () => false, rules = {}) {
+  if (!Object.hasOwn(list ?? {}, SERVER)) return null;
+  const current = list[SERVER];
+  if ((rules.matches ?? (value => matches(value, entry)))(current)) {
+    return await disabled() || current.enabled === false ? 'disabled' : 'ready';
+  }
+  return force || (rules.stale ?? stale)(current) ? null : 'conflict';
 }
 
 function replaceToml(original, entry, { parse, stringify }) {
@@ -219,6 +242,28 @@ const jsonClients = {
     };
   },
 
+  // OpenCode keeps a single command list and has its own way to turn a server off.
+  async opencode(context, entry) {
+    const installed = await firstExisting([
+      ...(WINDOWS ? ['opencode.exe', 'opencode.cmd'] : ['opencode']).flatMap(name => onPath(context, name)),
+      join(context.roaming, 'npm', 'opencode.cmd'),
+      join(context.home, '.opencode', 'bin', WINDOWS ? 'opencode.exe' : 'opencode')
+    ]);
+    if (!installed) return null;
+    const directory = join(resolve(context.home, process.env.XDG_CONFIG_HOME || '.config'), 'opencode');
+    const command = [entry.command, ...entry.args];
+    return {
+      path: await firstExisting([join(directory, 'opencode.jsonc')]) ?? join(directory, 'opencode.json'),
+      section: ['mcp', 'servers'],
+      server: { type: 'local', command },
+      matches: current => isDeepStrictEqual(current?.command, command),
+      stale: current => object(current) && current.type === 'local' && Array.isArray(current.command) &&
+        Object.keys(current).every(key => ['type', 'command'].includes(key)) &&
+        stale({ command: current.command[0], args: current.command.slice(1) }),
+      disabled: ({ mcp }) => mcp.servers[SERVER].disabled === true
+    };
+  },
+
   async gemini(context) {
     const installed = await firstExisting([
       ...(WINDOWS ? ['gemini.exe', 'gemini.cmd'] : ['gemini']).flatMap(name => onPath(context, name)),
@@ -240,13 +285,13 @@ const jsonClients = {
 async function configure(client, context, entry, force) {
   const { home, roaming, local } = context;
   if (Object.hasOwn(jsonClients, client)) {
-    const { path, server = entry, disabled } = await jsonClients[client](context, entry) ?? {};
+    const { path, server = entry, section = ['mcpServers'], disabled, ...rules } = await jsonClients[client](context, entry) ?? {};
     if (!path) return 'missing';
     const original = await readOptional(path);
-    const config = jsonConfig(original, 'mcpServers');
-    const state = inspect(config.mcpServers, entry, force, await disabled?.(config));
+    const config = jsonConfig(original, section);
+    const state = await inspect(servers(config, section), entry, force, () => disabled?.(config), rules);
     if (state) return state;
-    await writeConfig(path, original, replaceJson(original, server));
+    await writeConfig(path, original, replaceJson(original, server, section));
     return 'registered';
   }
 
@@ -266,7 +311,7 @@ async function configure(client, context, entry, force) {
     const directory = resolve(home, process.env.CLAUDE_CONFIG_DIR || '.');
     const config = jsonConfig(await readOptional(join(directory, '.claude.json')), 'mcpServers');
     const disabled = Array.isArray(config.disabledMcpServers) && config.disabledMcpServers.includes(SERVER);
-    const state = inspect(config.mcpServers, entry, force, disabled);
+    const state = await inspect(config.mcpServers, entry, force, () => disabled);
     if (state) return state;
     if (Object.hasOwn(config.mcpServers ?? {}, SERVER)) await run(['mcp', 'remove', '--scope', 'user', SERVER]);
     await run(['mcp', 'add', '--scope', 'user', '--transport', 'stdio', SERVER, '--', entry.command, ...entry.args]);
@@ -280,7 +325,7 @@ async function configure(client, context, entry, force) {
   const original = await readOptional(path);
   const config = parse(original ?? '');
   if ('mcp_servers' in config && !object(config.mcp_servers)) return 'conflict';
-  const state = inspect(config.mcp_servers, entry, force);
+  const state = await inspect(config.mcp_servers, entry, force);
   if (state) return state;
   if (command) {
     await run(['mcp', 'add', SERVER, '--', entry.command, ...entry.args]);

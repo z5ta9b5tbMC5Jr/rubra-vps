@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.8.0]
+
+### Português
+
+- **OpenCode:** o Rubra também se registra no OpenCode, na configuração global em `~/.config/opencode`. Depois de atualizar, feche e abra o OpenCode.
+
+O instalador é para Windows x64 e ainda não tem assinatura digital.
+
+### English
+
+- **OpenCode:** Rubra also registers itself in OpenCode, in the global configuration under `~/.config/opencode`. After updating, close and reopen OpenCode.
+
+The installer is for Windows x64 and is not digitally signed yet.
+
 ## [0.7.0]
 
 ### Português

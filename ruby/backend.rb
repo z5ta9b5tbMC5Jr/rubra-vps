@@ -167,7 +167,7 @@ def serve(gateway)
         versions = %w[2025-11-25 2025-06-18 2025-03-26 2024-11-05]
         version = params['protocolVersion']
         result = { protocolVersion: versions.include?(version) ? version : versions.first,
-                   capabilities: { tools: {} }, serverInfo: { name: 'rubra-vps', version: '0.7.0' } }
+                   capabilities: { tools: {} }, serverInfo: { name: 'rubra-vps', version: '0.8.0' } }
         name = params.dig('clientInfo', 'name')
         gateway.client = name[0, 60] if name.is_a?(String) && !name.empty?
       when 'ping'

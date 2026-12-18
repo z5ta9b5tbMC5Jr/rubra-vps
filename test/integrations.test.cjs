@@ -113,6 +113,29 @@ test('keeps comments and other servers, and leaves broken files alone', options,
   assert.equal(readFileSync(path, 'utf8'), '{ "mcpServers": ');
 });
 
+test('registers in OpenCode with its own format', options, async () => {
+  assert.equal(await run('opencode'), 'missing');
+  install('roaming', 'npm', 'opencode.cmd');
+  const directory = join(context.home, '.config', 'opencode');
+  const path = join(directory, 'opencode.jsonc');
+  mkdirSync(directory, { recursive: true });
+  const command = [old.command, ...old.args];
+  writeFileSync(path, `{\n  // tema\n  "theme": "x",\n  "mcp": { "servers": { "outro": { "type": "remote", "url": "https://a" }, "rubra-vps": ${JSON.stringify({ type: 'local', command })} } },\n}\n`);
+  assert.equal(await run('opencode'), 'registered');
+  const text = readFileSync(path, 'utf8');
+  assert.ok(text.includes('// tema'));
+  const { parse: parseJsonc } = require('jsonc-parser');
+  assert.deepEqual(parseJsonc(text).mcp.servers, { outro: { type: 'remote', url: 'https://a' }, 'rubra-vps': { type: 'local', command: [entry.command, ...entry.args] } });
+  assert.equal(await run('opencode'), 'ready');
+  writeFileSync(path, JSON.stringify({ mcp: { servers: { 'rubra-vps': { type: 'local', command: [entry.command, ...entry.args], disabled: true } } } }));
+  assert.equal(await run('opencode'), 'disabled');
+  writeFileSync(path, JSON.stringify({ mcp: { servers: { 'rubra-vps': { type: 'local', command: ['node', 'x.js'] } } } }));
+  assert.equal(await run('opencode'), 'conflict');
+  assert.equal(await run('opencode', true), 'registered');
+  writeFileSync(path, JSON.stringify({ mcp: { servers: [] } }));
+  assert.equal(await run('opencode'), 'error');
+});
+
 test('reports servers disabled in VS Code and Gemini CLI', options, async () => {
   install('programs', 'Microsoft VS Code', 'Code.exe');
   install('roaming', 'npm', 'gemini.cmd');

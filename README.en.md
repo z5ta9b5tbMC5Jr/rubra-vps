@@ -4,7 +4,7 @@
 
 # Rubra VPS
 
-**Your VPS, connected to Codex, Claude, Cursor, VS Code and Gemini. Enter the IP, user and password, and Rubra does the rest.**
+**Your VPS, connected to Codex, Claude, Cursor, VS Code, Gemini and OpenCode. Enter the IP, user and password, and Rubra does the rest.**
 
 [![CI](https://github.com/z5ta9b5tbMC5Jr/rubra-vps/actions/workflows/ci.yml/badge.svg)](https://github.com/z5ta9b5tbMC5Jr/rubra-vps/actions/workflows/ci.yml)
 [![MIT License](https://img.shields.io/badge/license-MIT-a30d31)](LICENSE)
@@ -29,7 +29,7 @@ Rubra VPS is a desktop app for people who code with AI and need the assistant to
 - **Live metrics:** CPU, memory, disk and uptime for each VPS.
 - **Machine page:** containers, services, sites and ports, with live logs and a restart button.
 - **Built-in terminal:** open an SSH session with one click, without typing the password.
-- **Automatic registration:** the app finds Codex, Claude Code, Claude Desktop, Cursor, VS Code and Gemini CLI and registers itself in them.
+- **Automatic registration:** the app finds Codex, Claude Code, Claude Desktop, Cursor, VS Code, Gemini CLI and OpenCode and registers itself in them.
 - **Updates from the app:** new versions download on their own and install when you choose.
 - **English and Portuguese:** the language follows Windows and can be changed in the sidebar.
 

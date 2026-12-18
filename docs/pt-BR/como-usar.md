@@ -62,7 +62,7 @@ O Rubra mantém os 1.000 registros mais recentes e mostra os últimos 200. **Lim
 
 ## Conectar os assistentes
 
-Ao abrir, o aplicativo instalado procura Codex, Claude Code, Claude Desktop, Cursor, VS Code e Gemini CLI e se registra nos que encontrar. Veja o resultado em **Assistentes**. Depois do primeiro registro, feche e abra o assistente.
+Ao abrir, o aplicativo instalado procura Codex, Claude Code, Claude Desktop, Cursor, VS Code, Gemini CLI e OpenCode e se registra nos que encontrar. Veja o resultado em **Assistentes**. Depois do primeiro registro, feche e abra o assistente.
 
 No **VS Code**, o registro vale para o GitHub Copilot, tanto no editor quanto na CLI, e requer uma versão recente do editor. O **Gemini CLI** só carrega servidores MCP em pastas marcadas como confiáveis. Alguns assistentes pedem para confirmar o servidor `rubra-vps` no primeiro uso.
 
@@ -137,6 +137,7 @@ No Claude Desktop, edite `claude_desktop_config.json` e remova `rubra-vps` de `m
 | Cursor | `%USERPROFILE%\.cursor\mcp.json` |
 | VS Code e Copilot CLI | `%USERPROFILE%\.copilot\mcp-config.json` |
 | Gemini CLI | `%USERPROFILE%\.gemini\settings.json` |
+| OpenCode | `%USERPROFILE%\.config\opencode\opencode.json`, em `mcp.servers` |
 
 ---
 

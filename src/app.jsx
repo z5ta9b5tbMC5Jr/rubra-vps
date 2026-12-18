@@ -25,7 +25,7 @@ import './style.css';
 const pages = [['machines', msg('Máquinas'), Server], ['history', msg('Histórico'), HistoryIcon],
   ['integrations', msg('Assistentes'), Waypoints], ['help', msg('Como usar'), BookOpen]];
 const assistants = [['codex', 'Codex', msg('CLI e aplicativo')], ['claude', 'Claude Code', msg('CLI, para todo o seu usuário')], ['desktop', 'Claude Desktop', msg('Sessões neste computador')],
-  ['cursor', 'Cursor', msg('Agente do editor')], ['vscode', 'VS Code', msg('GitHub Copilot no editor e na CLI')], ['gemini', 'Gemini CLI', msg('CLI, para todo o seu usuário')]];
+  ['cursor', 'Cursor', msg('Agente do editor')], ['vscode', 'VS Code', msg('GitHub Copilot no editor e na CLI')], ['gemini', 'Gemini CLI', msg('CLI, para todo o seu usuário')], ['opencode', 'OpenCode', msg('CLI e aplicativo')]];
 const states = {
   ready: ['up', msg('Conectado'), msg('Pronto para usar suas VPS.')],
   registered: ['up', msg('Registrado agora'), msg('Feche e abra o assistente para carregar o Rubra.')],
