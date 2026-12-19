@@ -80,6 +80,9 @@ async function evaluate(expression) {
   spawn(program, ['--remote-debugging-port=9333'], { detached: true, stdio: 'ignore' }).unref();
   await until('update offer', () => evaluate('!!document.querySelector(".update button:not(:disabled)")'));
   await evaluate('document.querySelector(".update button").click()');
+  // The assistant above runs from the install folder, so Rubra warns first and waits for a second click.
+  await until('warning', () => evaluate('/perder a conexão|lose the connection/.test(document.querySelector(".update").textContent)'));
+  await evaluate('document.querySelector(".update button").click()');
   await until('new version', () => installed().startsWith('99.0.0'));
   await until('application restart', () => Number(powershell(`@(Get-Process | Where-Object Path -eq '${program}').Count`)) > 0);
   assert.notEqual(installed(), before);
