@@ -27,7 +27,7 @@ flowchart LR
   Ruby -- SSH --> VPS["VPS"]
 ```
 
-Each interface action starts a short-lived Ruby process. Metrics use a continuous process that runs while the window is visible. The machine page, the logs and each terminal also have their own process, which ends when they are closed. Alerts use a continuous process while the app is open, even minimized, with one light SSH session per machine. Another one follows the requests and the history while the app is open, and the lock it holds tells the MCP processes that someone is there to approve. Each assistant starts its own MCP process, which reads the permissions from the database on every call.
+Each interface action starts a short-lived Ruby process. Metrics use a continuous process that runs while the window is visible. The machine page, the logs and each terminal also have their own process, which ends when they are closed. Alerts use a continuous process while the app is open, even minimized, with one light SSH session per machine. Another one follows the requests and the history while the app is open, and the lock it holds tells the MCP processes that someone is there to approve. Each assistant starts its own MCP process, which reads the permissions from the database on every call. In the installed app, that process runs from a copy of Ruby and the backend in `%LOCALAPPDATA%\rubra-vps\runtime\<version>`, which the installer never touches, so an update does not drop connected assistants. Old copies are deleted once no process uses them.
 
 | Path | Responsibility |
 |---|---|
@@ -35,6 +35,7 @@ Each interface action starts a short-lived Ruby process. Metrics use a continuou
 | `electron/main.cjs`, `preload.cjs` | Window, IPC and backend calls |
 | `src/en.json` | English interface texts |
 | `electron/integrations.cjs` | MCP registration in the assistants |
+| `electron/runtime.cjs` | Per-version copy used by the assistants |
 | `electron/updater.cjs` | Finding and installing new versions |
 | `ruby/backend.rb` | Command line and MCP server |
 | `ruby/machines.rb` | Records and migration from version 0.1 |

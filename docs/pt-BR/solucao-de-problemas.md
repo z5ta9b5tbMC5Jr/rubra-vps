@@ -31,7 +31,7 @@
 
 **O assistente diz que a VPS exige aprovação:** abra o Rubra e repita o pedido. Ele pode ficar minimizado.
 
-**O assistente perdeu o Rubra depois de uma atualização:** feche e abra o assistente.
+**O assistente perdeu o Rubra depois de uma atualização** (por exemplo, "MCP server process exited with code 255" no OpenCode): feche o assistente por completo, inclusive processos em segundo plano, e abra de novo. A partir da 0.9.1 isso não acontece mais, porque os assistentes rodam de uma cópia que a atualização não toca.
 
 **O comando atinge o tempo limite:** peça ao assistente para executar a tarefa em segundo plano e acompanhar o log. O cliente MCP também pode ter um limite próprio.
 

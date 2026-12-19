@@ -13,6 +13,7 @@ const { createInterface } = require('node:readline');
 const { pathToFileURL } = require('node:url');
 const { prepareIntegrations } = require('./integrations.cjs');
 const { createUpdater } = require('./updater.cjs');
+const { exposedAssistants, stableRuntime } = require('./runtime.cjs');
 
 const run = promisify(execFile);
 const page = join(__dirname, '../dist/index.html');
@@ -164,7 +165,11 @@ async function prepare({ client, force } = {}) {
     roaming: app.getPath('appData'),
     local: process.env.LOCALAPPDATA || app.getPath('appData')
   };
-  const entry = { command, args: [backend, 'mcp', app.getPath('userData')] };
+  // Installed, assistants run a copy per version that survives updates; from source, the files themselves.
+  const stable = app.isPackaged
+    ? await stableRuntime(process.resourcesPath, join(context.local, 'rubra-vps', 'runtime'), app.getVersion())
+    : { ruby: command, backend };
+  const entry = { command: stable.ruby, args: [stable.backend, 'mcp', app.getPath('userData')] };
   await ruby('list');
   return prepareIntegrations(context, entry, client, force === true);
 }
@@ -214,7 +219,15 @@ if (!app.requestSingleInstanceLock()) {
     handle('attention', (message) => { callAttention(window, message); return true; });
     const updater = createUpdater(app, value => send('update', value));
     handle('update-status', () => updater.status());
-    handle('install-update', () => { updater.install(); return true; });
+    // Assistants still running from the install folder lose their connection, so the user confirms first.
+    handle('install-update', async (options) => {
+      if (options?.confirmed !== true && app.isPackaged) {
+        const exposed = await exposedAssistants(process.resourcesPath);
+        if (exposed > 0) return { exposed };
+      }
+      updater.install();
+      return true;
+    });
     handle('watch', (active) => monitor(active ? {} : null));
     handle('overview', (id) => overview(id ? { id } : null));
     handle('logs', (target) => logs(target));

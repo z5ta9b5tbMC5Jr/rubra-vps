@@ -138,7 +138,7 @@ O que você faz no terminal, nos arquivos e na página da máquina não entra no
 
 ## Atualizar o Rubra
 
-O aplicativo instalado procura novas versões ao abrir e a cada 6 horas. Quando o download termina, aparece **Atualizar agora** na barra lateral. Ao clicar, o Rubra fecha, atualiza e abre de novo. Depois, feche e abra os assistentes, para que eles usem a nova versão.
+O aplicativo instalado procura novas versões ao abrir e a cada 6 horas. Quando o download termina, aparece **Atualizar agora** na barra lateral. Ao clicar, o Rubra fecha, atualiza e abre de novo. Os assistentes já abertos continuam conectados, com a versão anterior; feche e abra cada um quando quiser usar a nova. Se algum assistente ainda estiver usando os arquivos da instalação (registrado por uma versão anterior à 0.9.1), o Rubra avisa que ele vai perder a conexão e pede confirmação em **Atualizar mesmo assim**.
 
 Da versão 0.4.0 para a 0.5.0, a instalação ainda é manual.
 

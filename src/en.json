@@ -8,7 +8,6 @@
   "Usar tema claro": "Use light theme",
   "Usar tema escuro": "Use dark theme",
   "Versão {version} pronta": "Version {version} is ready",
-  "Depois, feche e abra os assistentes.": "Close and reopen your assistants afterwards.",
   "Aguardando o comando em execução terminar.": "Waiting for the running command to finish.",
   "Atualizar agora": "Update now",
   "Suas VPS, prontas para os assistentes de IA.": "Your VPS hosts, ready for AI assistants.",
@@ -368,5 +367,8 @@
   "Não foi possível gravar a configuração do SSH.": "Could not write the SSH configuration.",
   "Outra regra do SSH desta VPS mantém o login por senha, então nada foi alterado.": "Another SSH rule on this VPS keeps password login on, so nothing was changed.",
   "A VPS deixou de aceitar a chave do Rubra, então o login por senha foi mantido.": "The VPS stopped accepting Rubra's key, so password login was kept.",
-  "O Rubra removeu a regra dele, mas outra configuração do SSH continua bloqueando o login por senha.": "Rubra removed its rule, but another SSH setting still blocks password login."
+  "O Rubra removeu a regra dele, mas outra configuração do SSH continua bloqueando o login por senha.": "Rubra removed its rule, but another SSH setting still blocks password login.",
+  "{count} assistente(s) aberto(s) vão perder a conexão. Depois de atualizar, feche e abra cada um.": "{count} open assistant(s) will lose the connection. After updating, close and reopen each one.",
+  "Os assistentes abertos continuam conectados. Reabra-os para usar a versão nova.": "Open assistants stay connected. Reopen them to use the new version.",
+  "Atualizar mesmo assim": "Update anyway"
 }

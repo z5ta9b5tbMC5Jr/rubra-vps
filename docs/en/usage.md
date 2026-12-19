@@ -138,7 +138,7 @@ What you do in the terminal, in files and on the machine page is not added to Hi
 
 ## Update Rubra
 
-The installed app looks for new versions when it opens and every 6 hours. When the download finishes, **Update now** appears in the sidebar. When you click it, Rubra closes, updates and opens again. Then close and reopen your assistants, so that they use the new version.
+The installed app looks for new versions when it opens and every 6 hours. When the download finishes, **Update now** appears in the sidebar. When you click it, Rubra closes, updates and opens again. Assistants already open stay connected, on the previous version; close and reopen each one when you want the new one. If an assistant is still using the install folder's files (registered by a version before 0.9.1), Rubra warns that it will lose the connection and asks you to confirm with **Update anyway**.
 
 Going from version 0.4.0 to 0.5.0 still requires a manual install.
 

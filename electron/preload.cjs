@@ -27,7 +27,7 @@ contextBridge.exposeInMainWorld('rubra', {
   clearHistory: () => ipcRenderer.invoke('clear-history'),
   attention: (message) => ipcRenderer.invoke('attention', message),
   updateStatus: () => ipcRenderer.invoke('update-status'),
-  installUpdate: () => ipcRenderer.invoke('install-update'),
+  installUpdate: (options) => ipcRenderer.invoke('install-update', options),
   copy: (text) => ipcRenderer.invoke('copy', text),
   watch: (active) => ipcRenderer.invoke('watch', active),
   onOverview: (callback) => subscribe('overview', callback),

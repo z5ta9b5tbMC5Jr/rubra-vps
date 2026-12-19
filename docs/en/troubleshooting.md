@@ -29,6 +29,8 @@
 
 **The assistant does not see the machine:** its permission must be **Consultas** (Queries) or **Total** (Full), and its setup must be complete.
 
+**The assistant lost Rubra after an update** (for example, "MCP server process exited with code 255" in OpenCode): close the assistant completely, background processes included, and open it again. From 0.9.1 on this no longer happens, because assistants run from a copy the update never touches.
+
 **The command reaches the time limit:** ask the assistant to run the task in the background and follow its log. The MCP client may also have its own limit.
 
 ## Alerts, files and security

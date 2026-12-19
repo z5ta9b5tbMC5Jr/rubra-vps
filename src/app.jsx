@@ -92,6 +92,7 @@ function App() {
   const [events, setEvents] = useState(null);
   const [clearing, setClearing] = useState(false);
   const [update, setUpdate] = useState(null);
+  const [exposed, setExposed] = useState(0);
   const [lang, setLang] = useState(language);
   const [alerts, setAlerts] = useState({});
   const [alerting, setAlerting] = useState(() => localStorage.getItem('rubra-alerts') !== 'off');
@@ -290,8 +291,12 @@ function App() {
             {id === 'integrations' && connected > 0 && <b>{connected}</b>}
           </button>)}</nav>
         {update && <section className="update" role="status"><strong>{t('Versão {version} pronta', { version: update.version })}</strong>
-          <p>{running ? t('Aguardando o comando em execução terminar.') : t('Depois, feche e abra os assistentes.')}</p>
-          <button type="button" disabled={running} onClick={() => request('installUpdate').catch(error => notify(error.message, true))}><Download size={14}/> {t('Atualizar agora')}</button></section>}
+          <p>{running ? t('Aguardando o comando em execução terminar.')
+            : exposed > 0 ? t('{count} assistente(s) aberto(s) vão perder a conexão. Depois de atualizar, feche e abra cada um.', { count: exposed })
+            : t('Os assistentes abertos continuam conectados. Reabra-os para usar a versão nova.')}</p>
+          <button type="button" disabled={running} onClick={() => request('installUpdate', { confirmed: exposed > 0 })
+            .then(result => result?.exposed && setExposed(result.exposed), error => notify(error.message, true))}>
+            <Download size={14}/> {exposed > 0 ? t('Atualizar mesmo assim') : t('Atualizar agora')}</button></section>}
         <div className="aside-footer"><div><button type="button" lang={lang === 'pt' ? 'en' : 'pt-BR'} onClick={changeLanguage}><Languages size={16}/> {lang === 'pt' ? 'English' : 'Português'}</button>
           <button type="button" aria-pressed={alerting} aria-label={alerting ? t('Desativar alertas') : t('Ativar alertas')}
             title={alerting ? t('Alertas ativados: avisa quando o disco enche, a memória acaba, uma máquina cai ou um contêiner ou serviço para.') : t('Alertas desativados')}

@@ -27,7 +27,7 @@ flowchart LR
   Ruby -- SSH --> VPS["VPS"]
 ```
 
-Cada ação da interface inicia um processo Ruby curto. As métricas usam um processo contínuo, ativo enquanto a janela está visível. A página da máquina, os logs e cada terminal também têm o próprio processo, que termina ao serem fechados. Os alertas usam um processo contínuo enquanto o app está aberto, mesmo minimizado, com uma sessão SSH leve por máquina. Outro acompanha os pedidos e o histórico enquanto o app está aberto, e a trava que ele mantém indica aos processos MCP que há alguém para aprovar. Cada assistente inicia o próprio processo MCP, que lê as permissões do banco a cada chamada.
+Cada ação da interface inicia um processo Ruby curto. As métricas usam um processo contínuo, ativo enquanto a janela está visível. A página da máquina, os logs e cada terminal também têm o próprio processo, que termina ao serem fechados. Os alertas usam um processo contínuo enquanto o app está aberto, mesmo minimizado, com uma sessão SSH leve por máquina. Outro acompanha os pedidos e o histórico enquanto o app está aberto, e a trava que ele mantém indica aos processos MCP que há alguém para aprovar. Cada assistente inicia o próprio processo MCP, que lê as permissões do banco a cada chamada. No app instalado, esse processo roda de uma cópia do Ruby e do backend em `%LOCALAPPDATA%\rubra-vps\runtime\<versão>`, que o instalador não toca: assim uma atualização não derruba os assistentes conectados. Cópias antigas são apagadas quando nenhum processo as usa mais.
 
 | Caminho | Responsabilidade |
 |---|---|
@@ -35,6 +35,7 @@ Cada ação da interface inicia um processo Ruby curto. As métricas usam um pro
 | `electron/main.cjs`, `preload.cjs` | Janela, IPC e chamada do backend |
 | `src/en.json` | Textos da interface em inglês |
 | `electron/integrations.cjs` | Registro MCP nos assistentes |
+| `electron/runtime.cjs` | Cópia por versão usada pelos assistentes |
 | `electron/updater.cjs` | Busca e instalação de novas versões |
 | `ruby/backend.rb` | Linha de comando e servidor MCP |
 | `ruby/machines.rb` | Cadastros e migração da versão 0.1 |

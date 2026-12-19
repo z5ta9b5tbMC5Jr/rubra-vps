@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.9.1]
+
+### Português
+
+- **Atualizar não derruba mais os assistentes:** o servidor MCP agora roda de uma cópia por versão em `%LOCALAPPDATA%\rubra-vps\runtime`, fora da pasta de instalação. Assistentes abertos continuam conectados durante a atualização e passam a usar a versão nova quando forem reabertos. Cópias antigas são apagadas quando nada as usa.
+- **Aviso antes de atualizar:** se algum assistente ainda roda da pasta de instalação, o Rubra avisa quantos vão perder a conexão e pede confirmação.
+
+Nesta primeira atualização para a 0.9.1, os assistentes abertos ainda usam os arquivos antigos: feche e abra cada um depois de atualizar.
+
+### English
+
+- **Updating no longer drops assistants:** the MCP server now runs from a per-version copy in `%LOCALAPPDATA%\rubra-vps\runtime`, outside the install folder. Open assistants stay connected during the update and use the new version once reopened. Old copies are deleted when nothing uses them.
+- **Warning before updating:** if an assistant still runs from the install folder, Rubra says how many will lose the connection and asks for confirmation.
+
+On this first update to 0.9.1, open assistants still use the old files: close and reopen each one after updating.
+
 ## [0.9.0]
 
 ### Português
