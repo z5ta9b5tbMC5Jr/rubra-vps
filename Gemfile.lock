@@ -4,11 +4,16 @@ GEM
     bcrypt_pbkdf (1.1.2)
     ed25519 (1.4.0)
     logger (1.7.0)
-    net-ssh (7.3.10)
+    mini_portile2 (2.8.9)
+    net-ssh (8.3.1)
       logger
-    sqlite3 (2.10.2-arm64-darwin)
-    sqlite3 (2.10.2-x64-mingw-ucrt)
-    sqlite3 (2.10.2-x86_64-linux-gnu)
+      openssl (>= 3.2.0)
+    openssl (4.1.0)
+    sqlite3 (2.12.0)
+      mini_portile2 (~> 2.8.0)
+    sqlite3 (2.12.0-arm64-darwin)
+    sqlite3 (2.12.0-x64-mingw-ucrt)
+    sqlite3 (2.12.0-x86_64-linux-gnu)
     x25519 (1.0.11)
 
 PLATFORMS
@@ -19,18 +24,21 @@ PLATFORMS
 DEPENDENCIES
   bcrypt_pbkdf (~> 1.1)
   ed25519 (~> 1.4)
-  net-ssh (~> 7.3)
-  sqlite3 (~> 2.0)
+  net-ssh (~> 8.3)
+  sqlite3 (~> 2.12)
   x25519 (~> 1.0)
 
 CHECKSUMS
   bcrypt_pbkdf (1.1.2) sha256=c2414c23ce66869b3eb9f643d6a3374d8322dfb5078125c82792304c10b94cf6
   ed25519 (1.4.0) sha256=16e97f5198689a154247169f3453ef4cfd3f7a47481fde0ae33206cdfdcac506
   logger (1.7.0) sha256=196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203
-  net-ssh (7.3.10) sha256=8b54591acc8f9dbb63cd906add66a816c302f950cf92137b14155e809abea472
-  sqlite3 (2.10.2-arm64-darwin) sha256=5b0d235ea037e6dcd1b8387a19d73be571917db9f93044d35741cf933a21a37d
-  sqlite3 (2.10.2-x64-mingw-ucrt) sha256=7fe1bf1adfca4fffeaec27371e0a20c1162d9d985681ec9560971a44fc41d198
-  sqlite3 (2.10.2-x86_64-linux-gnu) sha256=ca92731ab464df9cae503fa1a439a549e2724f6953c8c05a7769b59366e38f15
+  mini_portile2 (2.8.9) sha256=0cd7c7f824e010c072e33f68bc02d85a00aeb6fce05bb4819c03dfd3c140c289
+  net-ssh (8.3.1) sha256=4b17221e8c2e17714389261657d0638f8caed497db7326049462ebd73d13f46d
+  openssl (4.1.0) sha256=b5e2d34361ff57a5d8d66ca998da106c07810af57c95b840a470edd65bf2f207
+  sqlite3 (2.12.0) sha256=7ab9cba9abd35ad1348d0c7f873041f2a7867c1f46dda295218556e75063207c
+  sqlite3 (2.12.0-arm64-darwin) sha256=bee31d95e0e0f6192d541a0d88fcca33d73840b234de71484faf67434c8dea3a
+  sqlite3 (2.12.0-x64-mingw-ucrt) sha256=122985575599d1851418846fa2458adc946a208f472cca77b5b9ede7c39905d1
+  sqlite3 (2.12.0-x86_64-linux-gnu) sha256=95c728187866c98ac05ecf1883fac013a9804b6809bc89f34267a3425510515b
   x25519 (1.0.11) sha256=24168680ded91fdd06a4b3c2b0800c71dc149c71265ba57d91df5832a7002b6d
 
 BUNDLED WITH
