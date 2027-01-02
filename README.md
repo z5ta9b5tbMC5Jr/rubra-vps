@@ -28,6 +28,7 @@ O Rubra VPS é um aplicativo desktop para quem programa com IA e precisa que o a
 - **Credenciais protegidas:** os dados ficam cifrados no seu computador, e as ferramentas MCP nunca devolvem a senha ou a chave.
 - **Métricas em tempo real:** CPU, memória, disco e tempo no ar de cada VPS.
 - **Página da máquina:** contêineres, serviços, apps do PM2, sites e portas, com logs em tempo real e botão de reiniciar.
+- **Comando em várias máquinas:** rode o mesmo comando, como um `apt upgrade`, em todas as VPS de uma vez e veja o resultado de cada uma.
 - **Terminal integrado:** abra um SSH com um clique, sem digitar a senha.
 - **Arquivos:** navegue, edite, envie e baixe arquivos da VPS sem outro programa.
 - **Alertas:** aviso do Windows quando o disco enche, a memória acaba, uma máquina cai ou um contêiner ou serviço para.

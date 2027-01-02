@@ -23,7 +23,8 @@ const outcomes = {
 };
 const risky = /\brm\s+(-\w+\s+)*-\w*[rf]|\bmkfs|\bdd\s[^\n]*\bof=|\b(drop|truncate)\s+(table|database|schema)|\b(shutdown|reboot|poweroff|halt)\b|\bprune\b|\bdown\s[^\n]*(-v|--volumes)\b|\bfind\b[^\n]*-delete|\b(wipefs|shred|userdel|fdisk|parted)\b/i;
 
-export const clientName = event => clients.find(([pattern]) => pattern.test(event.client))?.[1] ?? event.client;
+// Commands the user ran from the app on several machines are recorded as Rubra's.
+export const clientName = event => event.client === 'Rubra' ? t('você, pelo Rubra') : clients.find(([pattern]) => pattern.test(event.client))?.[1] ?? event.client;
 
 // Characters that could make a command look different from what will run are shown as codes.
 function exact(text) {

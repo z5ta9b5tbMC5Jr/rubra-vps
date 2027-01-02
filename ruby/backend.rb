@@ -156,6 +156,30 @@ def decide(machines, history, input)
   true
 end
 
+COMMAND_LIMIT = 100_000
+COMMAND_TIMEOUT = 600
+
+# Runs a command the user typed in the app on one machine. The app calls it once per chosen machine.
+# It goes to the history like the assistants' commands, so everything done on a VPS stays in one place.
+def run_command(machines, history, input)
+  command = input['command']
+  raise OperationError, 'Digite um comando.' unless command.is_a?(String) && !command.strip.empty? && command.bytesize <= COMMAND_LIMIT
+
+  machine = machines.find(input['id'])
+  raise OperationError, 'Esta máquina ainda não tem a chave do Rubra. Edite o cadastro para concluir.' unless machine['private_key']
+
+  sudo = input['sudo'] == true
+  id = history.add('running', machine, 'Rubra', 'executar_comando', { 'comando' => command, 'sudo' => sudo })
+  begin
+    result = Remote.execute(machine, command, sudo: sudo, timeout: COMMAND_TIMEOUT)
+  rescue StandardError => error
+    history.close(id, 'failed', machine, error: error.is_a?(OperationError) ? error.message : 'Falha interna.')
+    raise
+  end
+  history.close(id, 'done', machine, exitCode: result['exit_code'], timedOut: result['timed_out'] == true)
+  result
+end
+
 # Puts back the file an assistant changed, from the copy kept in the history.
 def undo(machines, history, id)
   event = history.find(id)
@@ -189,7 +213,7 @@ def serve(gateway)
         versions = %w[2025-11-25 2025-06-18 2025-03-26 2024-11-05]
         version = params['protocolVersion']
         result = { protocolVersion: versions.include?(version) ? version : versions.first,
-                   capabilities: { tools: {} }, serverInfo: { name: 'rubra-vps', version: '0.10.0' } }
+                   capabilities: { tools: {} }, serverInfo: { name: 'rubra-vps', version: '0.11.0' } }
         name = params.dig('clientInfo', 'name')
         gateway.client = name[0, 60] if name.is_a?(String) && !name.empty?
       when 'ping'
@@ -243,6 +267,7 @@ begin
              when 'remove' then machines.remove(input)
              when 'decide' then decide(machines, history, input)
              when 'undo' then undo(machines, history, input['id'])
+             when 'run-command' then run_command(machines, history, input)
              when 'restart' then Explorer.new(machines.find(input['id'])).restart(input['kind'], input['name'])
              when 'clear-history' then history.clear
              when 'files' then Files.new(machines.find(input['id'])).call(input)

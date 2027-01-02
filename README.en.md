@@ -28,6 +28,7 @@ Rubra VPS is a desktop app for people who code with AI and need the assistant to
 - **Protected credentials:** data is encrypted on your computer, and the MCP tools never return the password or the key.
 - **Live metrics:** CPU, memory, disk and uptime for each VPS.
 - **Machine page:** containers, services, PM2 apps, sites and ports, with live logs and a restart button.
+- **Command on several machines:** run the same command, such as an `apt upgrade`, on every VPS at once and see each result.
 - **Built-in terminal:** open an SSH session with one click, without typing the password.
 - **Files:** browse, edit, upload and download files on the VPS without another program.
 - **Alerts:** a Windows notification when the disk fills up, memory runs out, a machine goes down or a container or service stops.

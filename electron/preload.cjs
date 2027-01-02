@@ -36,6 +36,7 @@ contextBridge.exposeInMainWorld('rubra', {
   onLogs: (callback) => subscribe('logs', callback),
   logs: (target) => ipcRenderer.invoke('logs', target),
   restart: (target) => ipcRenderer.invoke('restart', target),
+  runCommand: (input) => ipcRenderer.invoke('run-command', input),
   onTerminal: (callback) => subscribe('terminal', callback),
   terminalOpen: (target) => ipcRenderer.invoke('terminal-open', target),
   terminalSend: (message) => ipcRenderer.invoke('terminal-send', message),

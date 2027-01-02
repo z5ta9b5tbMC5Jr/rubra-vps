@@ -8,7 +8,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion';
-import { Bell, BellOff, BookOpen, Download, History as HistoryIcon, Languages, Moon, Plus, Server, Sun, Unplug, Waypoints } from 'lucide-react';
+import { Bell, BellOff, BookOpen, Download, ListChecks, History as HistoryIcon, Languages, Moon, Plus, Server, Sun, Unplug, Waypoints } from 'lucide-react';
 import '@fontsource-variable/schibsted-grotesk';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import { version } from '../package.json';
@@ -17,6 +17,7 @@ import { Lockup, Opening } from './brand';
 import { Editor } from './editor';
 import { language, msg, setLanguage, t } from './i18n';
 import { MachinePage } from './machine';
+import { Broadcast } from './broadcast';
 import { alertText, Machines } from './machines';
 import { closeTerminal } from './terminal';
 import { Button, CopyButton, ease, request, Spinner, spring, Toast } from './ui';
@@ -81,6 +82,7 @@ function App() {
   const [page, setPage] = useState('machines');
   const [theme, setTheme] = useState(() => localStorage.getItem('rubra-theme') === 'light' ? 'light' : 'dark');
   const [opened, setOpened] = useState(null);
+  const [broadcasting, setBroadcasting] = useState(false);
   const [inventory, setInventory] = useState('loading');
   const [machines, setMachines] = useState([]);
   const [health, setHealth] = useState({});
@@ -274,7 +276,7 @@ function App() {
     machines: inventory !== 'ready' || !machines.length ? t('Suas VPS, prontas para os assistentes de IA.')
       : machines.length === 1 ? t('1 cadastrada, {shared} com acesso da IA.', { shared })
         : t('{count} cadastradas, {shared} com acesso da IA.', { count: machines.length, shared }),
-    history: t('Comandos e envios pedidos pelos assistentes.'),
+    history: t('O que os assistentes e você fizeram nas máquinas.'),
     integrations: t('O Rubra se registra sozinho nos assistentes instalados.'),
     help: t('Do cadastro ao primeiro pedido.')
   }[page];
@@ -292,7 +294,7 @@ function App() {
       <div className="titlebar"/>
       <motion.aside initial={false} animate={{ opacity: ready ? 1 : 0, x: ready ? 0 : -14 }} transition={{ delay: ready ? .5 : 0, duration: .4, ease }}>
         <nav aria-label={t('Menu principal')}>{pages.map(([id, label, Icon]) =>
-          <button type="button" key={id} aria-current={page === id ? 'page' : undefined} onClick={() => { setPage(id); setOpened(null); }}>
+          <button type="button" key={id} aria-current={page === id ? 'page' : undefined} onClick={() => { setPage(id); setOpened(null); setBroadcasting(false); }}>
             {page === id && <motion.i layoutId="nav" transition={spring}/>}
             <Icon size={17}/><span>{t(label)}</span>
             {id === 'history' && pending > 0 && <b className="pending-count">{pending}</b>}
@@ -317,11 +319,14 @@ function App() {
       <motion.main initial={false} animate={ready ? { y: 0, opacity: 1 } : reduced ? { y: 0, opacity: 0 } : { y: '102%', opacity: 1 }}
         transition={reduced ? { duration: .2 } : { duration: .78, ease: [.65, 0, .15, 1] }}>
         <div className="scroll"><AnimatePresence mode="wait" initial={false}>
-          <motion.div className={'page' + (machine ? ' machine-page' : '')} key={machine ? machine.id : page} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: .1 } }}
+          <motion.div className={'page' + (machine ? ' machine-page' : '')} key={machine ? machine.id : broadcasting && page === 'machines' ? 'broadcast' : page} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: { duration: .1 } }}
             transition={{ duration: .28, ease }}>
             {machine ? <MachinePage machine={machine} health={health[machine.id]} alerts={alerts[machine.id]} tab={opened.tab} onTab={tab => setOpened({ id: machine.id, tab })}
-              onBack={() => setOpened(null)} onEdit={() => setEditing({ machine })} onReconnect={() => reconnect(machine)} notify={notify}/> : <>
+              onBack={() => setOpened(null)} onEdit={() => setEditing({ machine })} onReconnect={() => reconnect(machine)} notify={notify}/>
+              : broadcasting && page === 'machines' ? <Broadcast machines={machines} onBack={() => setBroadcasting(false)}/> : <>
             <div className="page-header"><div><h1>{t(pages.find(([id]) => id === page)[1])}</h1><p>{subtitle}</p></div>
+              {page === 'machines' && machines.filter(entry => entry.configured).length > 1 &&
+                <Button onClick={() => setBroadcasting(true)}><ListChecks size={16}/> {t('Comando em várias')}</Button>}
               {page === 'machines' && machines.length > 0 &&
                 <Button variant="primary" title="Ctrl+N" onClick={() => setEditing({})}><Plus size={17}/> {t('Nova máquina')}</Button>}
               {page === 'integrations' && <Button disabled={!!checking} onClick={() => check()}>

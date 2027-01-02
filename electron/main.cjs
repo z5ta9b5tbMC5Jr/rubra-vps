@@ -233,6 +233,8 @@ if (!app.requestSingleInstanceLock()) {
     handle('overview', (id) => overview(id ? { id } : null));
     handle('logs', (target) => logs(target));
     handle('restart', (target) => ruby('restart', target));
+    // The backend stops the command at 600 seconds; this only covers the connection around it.
+    handle('run-command', (input) => ruby('run-command', input, null, { timeout: 660000, maxBuffer: 4194304 }));
     handle('terminal-open', async (target) => { await terminals.open(target); return true; });
     handle('terminal-send', (message) => { terminals.send(message); return true; });
     handle('terminal-close', (id) => { terminals.close(id); return true; });

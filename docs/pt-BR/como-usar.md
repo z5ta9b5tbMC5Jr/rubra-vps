@@ -56,7 +56,7 @@ O aviso de comando perigoso reconhece só os casos mais comuns. A falta dele nã
 
 ## Consultar o histórico
 
-A página **Histórico** lista os comandos e envios pedidos por qualquer assistente, com máquina, horário e resultado. Clique em uma linha para ver o comando inteiro. As consultas e a saída dos comandos não são guardadas.
+A página **Histórico** lista os comandos, arquivos alterados e envios pedidos por qualquer assistente, e também os comandos que você roda em várias máquinas, com máquina, horário e resultado. Clique em uma linha para ver o comando inteiro. As consultas e a saída dos comandos não são guardadas.
 
 O Rubra mantém os 1.000 registros mais recentes e mostra os últimos 200. **Limpar histórico** apaga todos.
 
@@ -115,6 +115,19 @@ A aba **Arquivos** da página da máquina abre a pasta do usuário. Clique numa 
 - **Criar, renomear e apagar:** pelos ícones de cada linha. Apagar pede confirmação, e as pastas da raiz do sistema, como `/etc` e `/usr`, não podem ser apagadas.
 
 Com a senha salva no cadastro, o Rubra usa o `sudo` e você pode alterar também arquivos de sistema, como os do Nginx. O que você cria dentro da pasta de outro usuário fica com o dono dessa pasta.
+
+## Executar um comando em várias máquinas
+
+Com duas ou mais máquinas cadastradas, **Comando em várias**, no alto da página **Máquinas**, abre uma tela para rodar o mesmo comando em todas de uma vez.
+
+1. Marque as máquinas. Todas começam marcadas.
+2. Digite o comando. **Atualizar pacotes (apt)** preenche a atualização do Debian e do Ubuntu: `apt-get update && apt-get -y upgrade`.
+3. Deixe **Executar como root (sudo)** marcado para comandos de administrador. O Rubra usa a senha salva; sem ela, só funciona com `sudo` sem senha.
+4. Clique em **Executar em N máquina(s)** e confirme.
+
+O Rubra roda até 4 máquinas ao mesmo tempo, e cada uma tem até 10 minutos. O resultado de cada máquina aparece abaixo, com a saída do comando; as que falharam já abrem expandidas. Você pode sair da tela: o comando continua, e os resultados ficam lá até a próxima execução.
+
+O comando não é interativo. Use opções como `-y` em comandos que pedem confirmação. Cada execução entra no **Histórico**, como pedida por você.
 
 ## Receber alertas
 

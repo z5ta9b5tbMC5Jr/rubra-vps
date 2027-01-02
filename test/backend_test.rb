@@ -317,6 +317,24 @@ class BackendTest < Minitest::Test
     end
   end
 
+  def test_command_from_the_app_on_several_machines
+    first = save['id']
+    second = save(name: 'Homologação', user: 'operador')['id']
+    stand_in('sudo', 'read -r senha; [ "$senha" = "$(cat "$HOME/senha")" ] || exit 1; while [ "$1" != -- ]; do shift; done; shift; COMO=root exec "$@"')
+    File.binwrite(File.join(@home, 'senha'), PASSWORD)
+    results = [first, second].map { |id| call('run-command', { id: id, command: 'echo "${COMO:-sem} olá"; exit 2', sudo: true })['value'] }
+    # The first machine signs in as root, so sudo is not needed there.
+    assert_equal [[2, "sem olá\n"], [2, "root olá\n"]], results.map { |result| result.values_at('exit_code', 'stdout') }
+
+    recorded = events.select { |event| event['client'] == 'Rubra' }
+    assert_equal [%w[Homologação done], %w[Produção done]], recorded.map { |event| event.values_at('machine', 'status') }
+    assert recorded.all? { |event| event['exitCode'] == 2 && event['arguments']['sudo'] }
+    refute_includes JSON.generate(recorded), PASSWORD
+
+    assert_equal 'Digite um comando.', call('run-command', { id: first, command: '  ' })['error']
+    assert_equal 'Máquina não encontrada.', call('run-command', { id: 'outra', command: 'id' })['error']
+  end
+
   def test_file_edits_can_be_undone
     id = save['id']
     home = files(id, 'list')['value']['path']

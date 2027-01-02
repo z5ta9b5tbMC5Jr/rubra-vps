@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.11.0]
+
+### Português
+
+- **Comando em várias máquinas:** novo botão **Comando em várias** na página Máquinas. Escolha as máquinas, digite o comando (ou use **Atualizar pacotes (apt)**), confirme e veja o resultado de cada uma. Roda até 4 por vez, com sudo opcional, e cada execução entra no histórico.
+
+### English
+
+- **Command on several machines:** a new **Run on several** button on the Machines page. Pick the machines, type the command (or use **Update packages (apt)**), confirm and see each result. It runs up to 4 at a time, with optional sudo, and each run goes into the history.
+
 ## [0.10.0]
 
 ### Português

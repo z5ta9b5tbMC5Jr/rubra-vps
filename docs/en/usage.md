@@ -56,7 +56,7 @@ The dangerous command warning only recognizes the most common cases. Its absence
 
 ## Check the history
 
-The **History** page lists the commands and uploads requested by any assistant, with the machine, time and result. Click a row to see the whole command. Queries and command output are not stored.
+The **History** page lists the commands, file changes and uploads requested by any assistant, and also the commands you run on several machines, with the machine, time and result. Click a row to see the whole command. Queries and command output are not stored.
 
 Rubra keeps the 1,000 most recent records and shows the last 200. **Clear history** deletes all of them.
 
@@ -115,6 +115,19 @@ The **Files** tab of the machine page opens the user's folder. Click a folder to
 - **Create, rename and delete:** with the icons on each row. Deleting asks for confirmation, and folders at the system root, such as `/etc` and `/usr`, cannot be deleted.
 
 With the password saved in the machine settings, Rubra uses `sudo` and you can also change system files, such as Nginx's. What you create inside another user's folder belongs to that folder's owner.
+
+## Run a command on several machines
+
+With two or more machines added, **Run on several**, at the top of the **Machines** page, opens a screen to run the same command on all of them at once.
+
+1. Select the machines. All of them start selected.
+2. Type the command. **Update packages (apt)** fills in the Debian and Ubuntu update: `apt-get update && apt-get -y upgrade`.
+3. Keep **Run as root (sudo)** checked for administrator commands. Rubra uses the saved password; without one, it works only with passwordless `sudo`.
+4. Click **Run on N machine(s)** and confirm.
+
+Rubra runs up to 4 machines at the same time, and each one has up to 10 minutes. Each machine's result appears below, with the command output; the ones that failed open expanded. You can leave the screen: the command goes on, and the results stay there until the next run.
+
+The command is not interactive. Use options such as `-y` for commands that ask for confirmation. Each run goes into the **History**, as requested by you.
 
 ## Get alerts
 
