@@ -239,6 +239,7 @@ main { position: relative; min-width: 0; margin: 0 8px 8px 0; overflow: hidden; 
 .event-detail strong { font-weight: 600; }
 .event-detail .up { color: var(--good); }
 .event-detail .down { color: var(--bad); }
+.event-detail .undo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .event-detail pre, .request pre { max-height: 220px; margin: 0; padding: 12px 14px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--text); font: 13px/1.55 var(--mono); overflow-wrap: anywhere; white-space: pre-wrap; scrollbar-width: thin; }
 .requests { position: absolute; right: 0; bottom: 20px; left: 0; z-index: 1; display: flex; justify-content: center; padding: 0 24px; pointer-events: none; }
 .request { display: grid; gap: 12px; width: min(640px, 100%); padding: 18px 20px; border: 1px solid var(--brand-gold); border-radius: 14px; background: var(--card); box-shadow: 0 18px 60px #00000080; pointer-events: auto; }

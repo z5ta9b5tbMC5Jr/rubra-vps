@@ -4,6 +4,7 @@
 # @copyright 2026 Bypass-dev
 # @license MIT
 
+require 'digest'
 require 'shellwords'
 require 'tempfile'
 
@@ -35,7 +36,57 @@ class Files
     end
   end
 
+  # Writes a text file for an assistant and returns what is needed to undo it: the previous content,
+  # or nil when the file did not exist, and the fingerprint of what was written.
+  def edit(target, content)
+    target = path(target)
+    raise OperationError, 'Conteúdo inválido.' unless content.is_a?(String) && content.bytesize <= EDIT_LIMIT
+
+    session do |run|
+      before = current(run, target)
+      staged = stage(run, StringIO.new(content.b))
+      finish(run, staged, "#{fresh(target)} cat -- \"$t\" > #{Shellwords.escape(target)} && #{adopt(target)}")
+      { 'path' => target, 'before' => before, 'after' => Digest::SHA256.hexdigest(content.b) }
+    end
+  end
+
+  # Puts back what `edit` replaced, unless the file changed again since then.
+  def restore(backup)
+    target = path(backup['path'])
+    session do |run|
+      now = current(run, target)
+      unless now && Digest::SHA256.hexdigest(now.b) == backup['after']
+        raise OperationError, 'O arquivo mudou depois da alteração da IA. Confira-o na aba Arquivos antes de desfazer.'
+      end
+
+      if backup['before'].nil?
+        result = run.call("rm -f -- #{Shellwords.escape(target)}")
+        raise OperationError, 'Não foi possível gravar na VPS.' unless result['exit_code'] == 0
+      else
+        staged = stage(run, StringIO.new(backup['before'].b))
+        finish(run, staged, "cat -- \"$t\" > #{Shellwords.escape(target)}")
+      end
+      { 'restored' => true }
+    end
+  end
+
   private
+
+  # The text of a file, or nil when it does not exist. The copy for undoing has to be whole text.
+  def current(run, target)
+    quoted = Shellwords.escape(target)
+    result = run.call("if [ -e #{quoted} ]; then [ -f #{quoted} ] || exit 4; head -c #{EDIT_LIMIT + 1} -- #{quoted} || exit 1; else exit 3; fi", output: true)
+    return nil if result['exit_code'] == 3
+    raise OperationError, 'O caminho não é um arquivo comum.' if result['exit_code'] == 4
+    raise OperationError, 'Arquivo não encontrado ou sem permissão.' unless result['exit_code'] == 0
+
+    content = result['stdout'].force_encoding(Encoding::UTF_8)
+    if content.bytesize > EDIT_LIMIT || content.include?("\0") || !content.valid_encoding?
+      raise OperationError, 'O Rubra só guarda cópia de arquivos de texto de até 1 MB. Use executar_comando para este arquivo.'
+    end
+
+    content
+  end
 
   def list(requested)
     session do |run|

@@ -204,6 +204,15 @@ function App() {
     }
   }
 
+  async function undo(event) {
+    try {
+      await request('undo', event.id);
+      notify(t('Alteração desfeita.'));
+    } catch (error) {
+      notify(error.message, true);
+    }
+  }
+
   async function clearHistory() {
     setClearing(false);
     try {
@@ -324,7 +333,7 @@ function App() {
             </div>
             {page === 'machines' && <Machines {...{ inventory, machines, health, alerts, changing }} onAdd={() => setEditing({})} onOpen={(machine, tab) => setOpened({ id: machine.id, tab })}
               onEdit={machine => setEditing({ machine })} onReconnect={reconnect} onAccess={changeAccess} onRetry={open}/>}
-            {page === 'history' && <History events={events}/>}
+            {page === 'history' && <History events={events} onUndo={undo}/>}
             {page === 'integrations' && <Assistants {...{ integrations, checking }} onCheck={check}/>}
             {page === 'help' && <Help/>}
             </>}

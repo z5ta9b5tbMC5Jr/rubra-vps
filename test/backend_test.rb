@@ -275,6 +275,80 @@ class BackendTest < Minitest::Test
     end
   end
 
+  def test_pm2_apps
+    id = save['id']
+    user = mcp('executar_comando', id: id, comando: 'id -un')['stdout'].strip
+    FileUtils.mkdir_p(File.join(@home, 'node', 'bin'))
+    apps = [{ name: 'api', pm2_env: { status: 'online', restart_time: 2, exec_mode: 'cluster_mode', env: { TOKEN: 'segredo' } }, monit: { memory: 52_428_800 } },
+            { name: 'api', pm2_env: { status: 'online', restart_time: 1, exec_mode: 'cluster_mode' }, monit: { memory: 52_428_800 } },
+            { name: 'fila', pm2_env: { status: 'errored', restart_time: 15, exec_mode: 'fork_mode' }, monit: { memory: 0 } }]
+    File.write(File.join(@home, 'jlist.json'), JSON.generate(apps))
+    pm2 = File.join(@home, 'node', 'bin', 'pm2')
+    File.binwrite(pm2, <<~SH)
+      #!/bin/sh
+      case "$1" in
+        jlist) echo "aviso do pm2"; cat "$HOME/jlist.json";;
+        logs) echo "$*";;
+        *) echo "$PM2_HOME $*" >> "$HOME/feito";;
+      esac
+    SH
+    File.chmod(0o755, pm2)
+    stand_in('pgrep', 'echo 4242')
+    stand_in('readlink', 'echo "$HOME/node/bin/node"')
+    stand_in('ps', <<~SH)
+      case "$*" in
+        "-eo user:32=,args=") echo "#{user} PM2 v5.3.0: God Daemon (/casa/.pm2)"; echo "#{user} bash";;
+        *) echo "PM2 v5.3.0: God Daemon (/casa/.pm2)";;
+      esac
+    SH
+
+    data = stream('overview', { id: id }) { |process| JSON.parse(process.gets) }['data']
+    assert_equal [['api', 2, 'online', 3, 104_857_600, 'cluster'], ['fila', 1, 'errored', 15, 0, 'fork']],
+                 data['pm2'].map { |app| app.values_at('name', 'instances', 'state', 'restarts', 'memory', 'mode') }
+    refute_includes JSON.generate(data), 'segredo'
+
+    name = "#{user}:api"
+    lines = stream('logs', { id: id, kind: 'pm2', name: name }) { |process| Array.new(2) { JSON.parse(process.gets) } }
+    assert_equal "logs api --raw --lines 300\n", lines[1]['text']
+    assert call('restart', { id: id, kind: 'pm2', name: name })['value']['restarted']
+    assert_equal "/casa/.pm2 restart api\n", File.read(File.join(@home, 'feito'))
+    ["#{user}:", ':api', "a b:api", "#{user}:a/b"].each do |invalid|
+      assert_equal 'Item inválido.', call('restart', { id: id, kind: 'pm2', name: invalid })['error']
+    end
+  end
+
+  def test_file_edits_can_be_undone
+    id = save['id']
+    home = files(id, 'list')['value']['path']
+    File.write(File.join(@home, 'app.conf'), "antes\n")
+    assert mcp('editar_arquivo', id: id, caminho: "#{home}/app.conf", conteudo: "depois\n")['salvo']
+    assert_equal "depois\n", File.read(File.join(@home, 'app.conf'))
+    event = events.find { |entry| entry['tool'] == 'editar_arquivo' }
+    assert_equal ['done', true, "depois\n"], [event['status'], event['undoable'], event['arguments']['conteudo']]
+
+    assert call('undo', { id: event['id'] })['value']
+    assert_equal "antes\n", File.read(File.join(@home, 'app.conf'))
+    assert events.find { |entry| entry['id'] == event['id'] }['undoneAt']
+    assert_equal 'Não há cópia para desfazer esta alteração.', call('undo', { id: event['id'] })['error']
+
+    # A file the assistant created goes away.
+    mcp('editar_arquivo', id: id, caminho: "#{home}/novo.txt", conteudo: 'novo')
+    created = events.find { |entry| entry['arguments']['caminho'] == "#{home}/novo.txt" }
+    assert call('undo', { id: created['id'] })['value']
+    refute File.exist?(File.join(@home, 'novo.txt'))
+
+    # Someone changed it again: undoing would lose that.
+    mcp('editar_arquivo', id: id, caminho: "#{home}/app.conf", conteudo: "ia\n")
+    File.write(File.join(@home, 'app.conf'), "manual\n")
+    changed = events.find { |entry| entry['arguments']['conteudo'] == "ia\n" }
+    assert_match(/mudou depois/, call('undo', { id: changed['id'] })['error'])
+    assert_equal "manual\n", File.read(File.join(@home, 'app.conf'))
+
+    File.binwrite(File.join(@home, 'dados.bin'), "\0\1")
+    assert_match(/só guarda cópia/, mcp('editar_arquivo', id: id, caminho: "#{home}/dados.bin", conteudo: 'x'))
+    assert_equal "\0\1", File.binread(File.join(@home, 'dados.bin'))
+  end
+
   def test_restart_uses_sudo_when_it_is_available
     id = save(user: 'operador')['id']
     stand_in('systemctl', 'echo "$COMO $*" >> "$HOME/feito"')

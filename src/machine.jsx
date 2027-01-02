@@ -15,13 +15,17 @@ import { Security } from './security';
 import { Terminal, useTerminals } from './terminal';
 import { Button, CopyButton, IconButton, request, Spinner, spring } from './ui';
 
-const tabs = [['containers', msg('Contêineres')], ['services', msg('Serviços')], ['sites', msg('Sites')], ['ports', msg('Portas')],
+const tabs = [['containers', msg('Contêineres')], ['services', msg('Serviços')], ['pm2', msg('PM2')], ['sites', msg('Sites')], ['ports', msg('Portas')],
   ['files', msg('Arquivos')], ['security', msg('Segurança')]];
 const LOG_LIMIT = 400000;
 
 const containerStates = {
   running: ['up', msg('Rodando')], restarting: ['warn', msg('Reiniciando')], paused: ['warn', msg('Pausado')],
   exited: ['pending', msg('Parado')], created: ['pending', msg('Nunca iniciado')], dead: ['down', msg('Com falha')]
+};
+const pm2States = {
+  online: ['up', msg('Rodando')], launching: ['warn', msg('Iniciando')], stopping: ['warn', msg('Parando')],
+  stopped: ['pending', msg('Parado')], errored: ['down', msg('Com falha')]
 };
 const serviceStates = {
   active: ['up', msg('Rodando')], failed: ['down', msg('Com falha')], activating: ['warn', msg('Iniciando')], deactivating: ['warn', msg('Parando')],
@@ -44,14 +48,14 @@ function Row({ tone, title, detail, state, children }) {
     {state && <span className={'row-state ' + (tone ?? '')}>{state}</span>}<div className="row-actions">{children}</div></li>;
 }
 
-function Actions({ kind, name, running, protected: locked, busy, onLogs, onRestart }) {
+function Actions({ kind, name, label = name, running, protected: locked, busy, onLogs, onRestart }) {
   const [asking, setAsking] = useState(false);
   if (asking) {
     return <><Button autoFocus onClick={() => setAsking(false)}>{t('Cancelar')}</Button>
-      <Button variant="primary" onClick={() => { setAsking(false); onRestart(kind, name, running); }}>{running ? t('Reiniciar') : t('Iniciar')}</Button></>;
+      <Button variant="primary" onClick={() => { setAsking(false); onRestart(kind, name, running, label); }}>{running ? t('Reiniciar') : t('Iniciar')}</Button></>;
   }
-  return <><IconButton label={t('Ver logs de {name}', { name })} onClick={() => onLogs(kind, name)}><ScrollText size={16}/></IconButton>
-    {!locked && <IconButton disabled={!!busy} label={running ? t('Reiniciar {name}', { name }) : t('Iniciar {name}', { name })} onClick={() => setAsking(true)}>
+  return <><IconButton label={t('Ver logs de {name}', { name: label })} onClick={() => onLogs(kind, name, label)}><ScrollText size={16}/></IconButton>
+    {!locked && <IconButton disabled={!!busy} label={running ? t('Reiniciar {name}', { name: label }) : t('Iniciar {name}', { name: label })} onClick={() => setAsking(true)}>
       {busy === name ? <Spinner/> : running ? <RotateCw size={16}/> : <Play size={16}/>}</IconButton>}</>;
 }
 
@@ -93,6 +97,18 @@ function Services({ items, ...actions }) {
     {hidden > 0 && <button type="button" className="link" onClick={() => setAll(!all)}>
       {all ? t('Ocultar serviços do sistema') : t('Mostrar {count} serviços do sistema', { count: hidden })}</button>}
   </section>;
+}
+
+function Pm2({ items, ...actions }) {
+  const users = new Set(items.map(app => app.user)).size > 1;
+  return <section className="rows"><ul>{items.map(app => {
+    const [tone, state] = pm2States[app.state] ?? ['pending', app.state];
+    const details = [app.instances > 1 && t('{count} instâncias', { count: app.instances }),
+      app.memory > 0 && `${Math.round(app.memory / 1048576)} MB`,
+      app.restarts > 0 && t('{count} reinícios', { count: app.restarts }), users && t('usuário {user}', { user: app.user })].filter(Boolean).join(' · ');
+    return <Row key={app.id} tone={tone} title={app.name} detail={details} state={t(state)}>
+      <Actions kind="pm2" name={app.id} label={app.name} running={['online', 'launching'].includes(app.state)} {...actions}/></Row>;
+  })}</ul></section>;
 }
 
 function Sites({ items, onLogs, notify }) {
@@ -139,7 +155,7 @@ function Logs({ machine, target, onClose }) {
       if (message.started) { setText(''); setStatus('ready'); }
       if (message.text) setText(current => (current + plain(message.text)).slice(-LOG_LIMIT));
     });
-    request('logs', { id: machine.id, ...target }).catch(failure => setError(failure.message));
+    request('logs', { id: machine.id, kind: target.kind, name: target.name }).catch(failure => setError(failure.message));
     return () => { stop(); request('logs', null).catch(() => {}); };
   }, [machine.id, target]);
   useLayoutEffect(() => { if (following.current) box.current.scrollTop = box.current.scrollHeight; }, [text]);
@@ -149,8 +165,8 @@ function Logs({ machine, target, onClose }) {
     return () => window.removeEventListener('keydown', escape);
   }, [onClose]);
 
-  return <section className="logs" aria-label={t('Logs de {name}', { name: target.name })}>
-    <header><IconButton autoFocus label={t('Fechar logs')} onClick={onClose}><ArrowLeft size={17}/></IconButton><h2>{t('Logs de {name}', { name: target.name })}</h2>
+  return <section className="logs" aria-label={t('Logs de {name}', { name: target.label ?? target.name })}>
+    <header><IconButton autoFocus label={t('Fechar logs')} onClick={onClose}><ArrowLeft size={17}/></IconButton><h2>{t('Logs de {name}', { name: target.label ?? target.name })}</h2>
       {text && <CopyButton text={text} label={t('Copiar logs')}/>}</header>
     {error && <p role="alert">{t(error)}</p>}
     <pre ref={box} tabIndex={0} onScroll={({ currentTarget: area }) => { following.current = area.scrollHeight - area.scrollTop - area.clientHeight < 40; }}>
@@ -179,11 +195,11 @@ export function MachinePage({ machine, health, alerts, tab, onTab, onBack, onEdi
     request('overview', machine.id).catch(failure => setOverview({ error: failure.message }));
   }, [machine.id, machine.host, machine.user, machine.port]);
 
-  async function restart(kind, name, running) {
+  async function restart(kind, name, running, label = name) {
     setBusy(name);
     try {
       const { restarted, detail } = await request('restart', { id: machine.id, kind, name });
-      if (restarted) notify(running ? t('{name} foi reiniciado.', { name }) : t('{name} foi iniciado.', { name }));
+      if (restarted) notify(running ? t('{name} foi reiniciado.', { name: label }) : t('{name} foi iniciado.', { name: label }));
       else notify(t('A VPS não concluiu a operação. {detail}', { detail }), true);
     } catch (failure) {
       notify(failure.message, true);
@@ -192,14 +208,14 @@ export function MachinePage({ machine, health, alerts, tab, onTab, onBack, onEdi
     }
   }
 
-  const actions = { busy, onLogs: (kind, name) => setLogs({ kind, name }), onRestart: restart };
+  const actions = { busy, onLogs: (kind, name, label) => setLogs({ kind, name, label }), onRestart: restart };
   const select = id => { setLogs(null); onTab(id); };
   return <>
     <div className="page-header"><IconButton label={t('Voltar às máquinas')} onClick={onBack}><ArrowLeft size={18}/></IconButton>
       <div><h1>{machine.name}</h1><p className="machine-line"><span className={'state ' + tone}/>{state}<code>{address}</code></p></div>
       <IconButton label={t('Editar {name}', { name: machine.name })} onClick={onEdit}><Pencil size={16}/></IconButton></div>
     {tab !== 'terminal' && !logs && <><Health health={health} onReconnect={onReconnect}/><Alerts alerts={alerts} name={machine.name}/></>}
-    <div className="tabs" role="group" aria-label={t('Seções da máquina')}>{[...tabs, ['terminal', msg('Terminal')]].map(([id, label]) =>
+    <div className="tabs" role="group" aria-label={t('Seções da máquina')}>{[...tabs, ['terminal', msg('Terminal')]].filter(([id]) => id !== 'pm2' || data?.pm2?.length > 0 || tab === 'pm2').map(([id, label]) =>
       <button type="button" key={id} aria-pressed={tab === id} onClick={() => select(id)}>
         {id === 'terminal' && <SquareTerminal size={16}/>}{t(label)}{data?.[id] && <b>{id === 'services' ? data[id].filter(item => !item.system).length : data[id].length}</b>}
         {id === 'terminal' && terminals.has(machine.id) && <span className="state up" role="img" aria-label={t('Aberto')}/>}
@@ -210,7 +226,7 @@ export function MachinePage({ machine, health, alerts, tab, onTab, onBack, onEdi
       {data?.limited && <p className="notice">{t('Sem acesso de administrador nesta máquina, alguns itens podem não aparecer. Salve a senha do usuário no cadastro para o Rubra usar o sudo.')}</p>}
       {!data ? !error && <div className="page-state" role="status"><Spinner size={22}/> {t('Lendo a máquina…')}</div>
         : tab === 'containers' ? <Containers items={data.containers} {...actions}/> : tab === 'services' ? <Services items={data.services} {...actions}/>
-          : tab === 'sites' ? <Sites items={data.sites} onLogs={actions.onLogs} notify={notify}/> : <Ports items={data.ports}/>}
+          : tab === 'pm2' ? <Pm2 items={data.pm2 ?? []} {...actions}/> : tab === 'sites' ? <Sites items={data.sites} onLogs={actions.onLogs} notify={notify}/> : <Ports items={data.ports}/>}
     </>}
   </>;
 }

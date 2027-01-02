@@ -9,6 +9,7 @@ O servidor `rubra-vps` usa a entrada e a saída padrão. O assistente o inicia q
 | `listar_vps` | Consultas | Não |
 | `consultar_vps` | Consultas | Não |
 | `executar_comando` | Aprovar | Sim |
+| `editar_arquivo` | Aprovar | Sim |
 | `enviar_arquivos` | Aprovar | Sim |
 | `continuar_pedido` | Aprovar | Sim |
 
@@ -41,6 +42,19 @@ Retorna `exit_code`, `stdout` e `stderr`.
 - Ao atingir o tempo limite, a resposta traz `timed_out`, e o comando **pode continuar** em execução na VPS. Para tarefas longas, use `nohup` ou `systemd`.
 - Com `sudo`, o Rubra usa a senha salva. Sem senha salva, só funciona se o usuário tiver `sudo` sem senha.
 
+## `editar_arquivo`
+
+| Parâmetro | Tipo | Descrição |
+|---|---|---|
+| `id` | texto | ID da máquina |
+| `caminho` | texto | Caminho absoluto do arquivo na VPS |
+| `conteudo` | texto | Conteúdo completo do arquivo |
+
+- Cria o arquivo ou substitui o conteúdo inteiro, como root quando possível. Dono e permissões de um arquivo existente são mantidos.
+- Antes de gravar, o Rubra guarda a versão anterior. O usuário pode desfazer pelo histórico.
+- Só aceita arquivos de texto de até 1 MB, inclusive o que já existe no caminho.
+- Na permissão **Aprovar**, o usuário vê o caminho e o conteúdo antes de aprovar.
+
 ## `enviar_arquivos`
 
 | Parâmetro | Tipo | Descrição |
@@ -63,7 +77,7 @@ Retorna `exit_code`, `stdout` e `stderr`.
 |---|---|---|
 | `pedido` | texto | Valor do campo `pedido` de uma resposta anterior |
 
-Só é necessária em máquinas com a permissão **Aprovar** (`ask`). Nelas, `executar_comando` e `enviar_arquivos` esperam até 45 segundos pela resposta do usuário. Se ele aprovar logo, o resultado volta na mesma chamada. Caso contrário, a resposta traz `pedido`, `orientacao` e um `status`:
+Só é necessária em máquinas com a permissão **Aprovar** (`ask`). Nelas, `executar_comando`, `editar_arquivo` e `enviar_arquivos` esperam até 45 segundos pela resposta do usuário. Se ele aprovar logo, o resultado volta na mesma chamada. Caso contrário, a resposta traz `pedido`, `orientacao` e um `status`:
 
 - `aguardando_aprovacao`: o usuário ainda não respondeu. Chame `continuar_pedido` para seguir aguardando.
 - `aprovado`: chame `continuar_pedido` para executar.

@@ -60,6 +60,15 @@ The **History** page lists the commands and uploads requested by any assistant, 
 
 Rubra keeps the 1,000 most recent records and shows the last 200. **Clear history** deletes all of them.
 
+### Undo an AI change
+
+Assistants have the `editar_arquivo` tool to change text files, such as the Nginx configuration, a `docker-compose.yml` or a `.env`. Before writing, Rubra keeps the previous version on your computer, encrypted along with the history. On the change's row, **Undo change** puts the file back; a file the AI created is deleted.
+
+- Rubra only undoes if the file is still as the AI left it. If someone changed it afterwards, it warns you and leaves it alone.
+- Only text files up to 1 MB get a copy. For others, the tool refuses and the AI has to use a command.
+- Changes made through `executar_comando`, such as a `sed`, have no copy. The tool's description tells the AI to prefer `editar_arquivo` for configuration.
+- Undoing restores the file but does not reload the service. Restart it on the machine page afterwards.
+
 ## Connect the assistants
 
 When it opens, the installed app looks for Codex, Claude Code, Claude Desktop, Cursor, VS Code, Gemini CLI and OpenCode and registers itself in the ones it finds. See the result under **Assistants**. After the first registration, close and reopen the assistant.
@@ -84,10 +93,11 @@ Click the card to open the machine page. Lists refresh every 5 seconds, and site
 |---|---|
 | **Containers** | Docker containers, grouped by Compose project |
 | **Services** | systemd services you installed and well-known ones, such as Nginx and PostgreSQL. System services stay hidden until you ask for them |
+| **PM2** | Each PM2 app, with state, memory, restarts and number of instances. Appears only when the machine runs PM2, for any user |
 | **Sites** | Addresses configured in Nginx, Apache, Caddy and Traefik, with their destinations |
 | **Ports** | Open ports, split between those that accept outside connections and those that only work on the machine itself |
 
-For containers and services, the buttons on the right open live **logs** and **restart** the item, or start it if it is stopped. Rubra asks for confirmation first. System services have no restart button.
+For containers, services and PM2 apps, the buttons on the right open live **logs** and **restart** the item, or start it if it is stopped. Rubra asks for confirmation first. System services have no restart button.
 
 The **Sites** tab lists what is configured and does not test whether the site responds. Unusual configurations may not appear.
 

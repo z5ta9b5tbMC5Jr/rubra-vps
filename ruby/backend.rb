@@ -86,6 +86,13 @@ TOOLS = [
        { id: ID, comando: { type: 'string' },
          sudo: { type: 'boolean', description: 'Executa como root. O Rubra fornece a senha; nunca a peça ao usuário.' },
          tempo_limite: SECONDS.merge(description: 'Segundos. Padrão: 50.') }, %w[id comando], read_only: false),
+  tool('editar_arquivo',
+       'Cria ou substitui um arquivo de texto (até 1 MB) em uma VPS com acesso "full" ou "ask", como root quando possível. ' \
+       'Antes de gravar, o Rubra guarda a versão anterior e o usuário pode desfazer a alteração pelo histórico. ' \
+       'Prefira esta ferramenta a executar_comando para mudar arquivos de configuração (Nginx, docker-compose, .env, systemd). ' \
+       'Envie o conteúdo completo do arquivo; leia-o antes com executar_comando (cat).',
+       { id: ID, caminho: { type: 'string', description: 'Caminho absoluto do arquivo na VPS.' },
+         conteudo: { type: 'string', description: 'Conteúdo completo do arquivo.' } }, %w[id caminho conteudo], read_only: false),
   tool('enviar_arquivos',
        'Envia um arquivo ou o conteúdo de uma pasta do computador local para uma VPS com acesso "full" ou "ask". ' \
        'Sobrescreve arquivos de mesmo nome e não apaga os demais.',
@@ -149,6 +156,18 @@ def decide(machines, history, input)
   true
 end
 
+# Puts back the file an assistant changed, from the copy kept in the history.
+def undo(machines, history, id)
+  event = history.find(id)
+  backup = event && event['status'] == 'done' && !event['undoneAt'] && history.backup(id)
+  raise OperationError, 'Não há cópia para desfazer esta alteração.' unless backup
+
+  Files.new(machines.find(event['machineId'])).restore(backup)
+  history.drop_backup(id)
+  history.annotate(id, undoneAt: Time.now.to_i)
+  true
+end
+
 def content(result)
   { content: [{ type: 'text', text: JSON.generate(result) }] }
 end
@@ -170,7 +189,7 @@ def serve(gateway)
         versions = %w[2025-11-25 2025-06-18 2025-03-26 2024-11-05]
         version = params['protocolVersion']
         result = { protocolVersion: versions.include?(version) ? version : versions.first,
-                   capabilities: { tools: {} }, serverInfo: { name: 'rubra-vps', version: '0.9.1' } }
+                   capabilities: { tools: {} }, serverInfo: { name: 'rubra-vps', version: '0.10.0' } }
         name = params.dig('clientInfo', 'name')
         gateway.client = name[0, 60] if name.is_a?(String) && !name.empty?
       when 'ping'
@@ -223,6 +242,7 @@ begin
              when 'save' then machines.save(input) { |step| STDERR.puts "step:#{step}" }
              when 'remove' then machines.remove(input)
              when 'decide' then decide(machines, history, input)
+             when 'undo' then undo(machines, history, input['id'])
              when 'restart' then Explorer.new(machines.find(input['id'])).restart(input['kind'], input['name'])
              when 'clear-history' then history.clear
              when 'files' then Files.new(machines.find(input['id'])).call(input)

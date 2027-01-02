@@ -6,7 +6,7 @@ To report a vulnerability, follow [SECURITY.md](../../SECURITY.md).
 
 ## What is stored
 
-The name, address, port, user, password, private key, server identity and permission are encrypted in `profiles.sqlite3`, in the application data folder.
+The name, address, port, user, password, private key, server identity and permission are encrypted in `profiles.sqlite3`, in the application data folder. The history and the copies of files the AI changed, used by **Undo change**, live in the same database and are encrypted too. A copy is deleted when its record leaves the history.
 
 - **Windows:** uses DPAPI. The database opens only in the Windows account that created it.
 - **macOS and Linux, from source:** uses AES-256-GCM. The key is stored in `master.key`, in the same folder and readable only by its owner. Anyone who copies the whole folder can open the data.

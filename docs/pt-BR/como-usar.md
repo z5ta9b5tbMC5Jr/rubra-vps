@@ -60,6 +60,15 @@ A página **Histórico** lista os comandos e envios pedidos por qualquer assiste
 
 O Rubra mantém os 1.000 registros mais recentes e mostra os últimos 200. **Limpar histórico** apaga todos.
 
+### Desfazer uma alteração da IA
+
+Os assistentes têm a ferramenta `editar_arquivo` para mudar arquivos de texto, como a configuração do Nginx, um `docker-compose.yml` ou um `.env`. Antes de gravar, o Rubra guarda a versão anterior no seu computador, cifrada junto do histórico. Na linha da alteração, **Desfazer alteração** volta o arquivo ao que era; um arquivo que a IA criou é apagado.
+
+- O Rubra só desfaz se o arquivo ainda estiver como a IA deixou. Se alguém mudou depois, ele avisa e não mexe.
+- Só arquivos de texto de até 1 MB têm cópia. Para os outros, a ferramenta recusa e a IA precisa usar um comando.
+- Mudanças feitas por `executar_comando`, como um `sed`, não têm cópia. A descrição da ferramenta orienta a IA a preferir `editar_arquivo` para configurações.
+- Desfazer volta o arquivo, mas não recarrega o serviço. Depois, reinicie-o na página da máquina.
+
 ## Conectar os assistentes
 
 Ao abrir, o aplicativo instalado procura Codex, Claude Code, Claude Desktop, Cursor, VS Code, Gemini CLI e OpenCode e se registra nos que encontrar. Veja o resultado em **Assistentes**. Depois do primeiro registro, feche e abra o assistente.
@@ -84,10 +93,11 @@ Clique no cartão para abrir a página da máquina. As listas são atualizadas a
 |---|---|
 | **Contêineres** | Contêineres do Docker, agrupados por projeto do Compose |
 | **Serviços** | Serviços do systemd instalados por você e os mais conhecidos, como Nginx e PostgreSQL. Os do sistema ficam ocultos até você pedir |
+| **PM2** | Cada app do PM2, com estado, memória, reinícios e número de instâncias. Aparece só quando a máquina tem o PM2 rodando, de qualquer usuário |
 | **Sites** | Endereços configurados no Nginx, Apache, Caddy e Traefik, com o destino de cada um |
 | **Portas** | Portas abertas, separadas entre as que aceitam conexões de fora e as que só funcionam na própria máquina |
 
-Em contêineres e serviços, os botões à direita abrem os **logs**, em tempo real, e **reiniciam** o item ou iniciam o que está parado. O Rubra pede confirmação antes. Serviços do sistema não têm o botão de reiniciar.
+Em contêineres, serviços e apps do PM2, os botões à direita abrem os **logs**, em tempo real, e **reiniciam** o item ou iniciam o que está parado. O Rubra pede confirmação antes. Serviços do sistema não têm o botão de reiniciar.
 
 A aba **Sites** lista o que está configurado e não testa se o site responde. Configurações incomuns podem não aparecer.
 

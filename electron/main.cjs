@@ -216,6 +216,7 @@ if (!app.requestSingleInstanceLock()) {
     handle('follow-events', async () => { await inbox.start(); return true; });
     handle('decide', (answer) => ruby('decide', answer));
     handle('clear-history', () => ruby('clear-history'));
+    handle('undo', (id) => ruby('undo', { id: String(id) }));
     handle('attention', (message) => { callAttention(window, message); return true; });
     const updater = createUpdater(app, value => send('update', value));
     handle('update-status', () => updater.status());

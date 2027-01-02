@@ -7,7 +7,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronRight, History as HistoryIcon, TriangleAlert } from 'lucide-react';
+import { ChevronRight, History as HistoryIcon, TriangleAlert, Undo2 } from 'lucide-react';
 import { locale, msg, t } from './i18n';
 import { Button, ease, Spinner } from './ui';
 
@@ -32,11 +32,13 @@ function exact(text) {
 }
 
 function describe({ tool, arguments: details }) {
+  if (tool === 'editar_arquivo') return exact(`${details.caminho}\n\n${details.conteudo}`);
   return exact(tool === 'enviar_arquivos' ? `${details.origem} → ${details.destino}` : details.comando);
 }
 
 export function requestTitle(event) {
   const values = { client: clientName(event), machine: event.machine };
+  if (event.tool === 'editar_arquivo') return t('{client} quer alterar um arquivo em {machine}', values);
   return event.tool === 'enviar_arquivos' ? t('{client} quer enviar arquivos para {machine}', values)
     : t('{client} quer executar um comando em {machine}', values);
 }
@@ -65,6 +67,7 @@ function Request({ event, waiting, onDecide }) {
     <pre id="request-text" tabIndex={0}>{text}</pre>
     {(event.arguments.sudo || lines > 8) && <p>{[event.arguments.sudo && t('Executa como root.'), lines > 8 && t('{count} linhas. Role para ler tudo.', { count: lines })].filter(Boolean).join(' ')}</p>}
     {event.tool === 'enviar_arquivos' && <p>{t('Arquivos de mesmo nome na VPS serão substituídos.')}</p>}
+    {event.tool === 'editar_arquivo' && <p>{t('O arquivo recebe o conteúdo acima. O Rubra guarda a versão anterior, e você pode desfazer pelo histórico.')}</p>}
     {event.tool === 'executar_comando' && risky.test(text) && <p className="risk"><TriangleAlert size={16}/> {t('Este comando pode apagar dados ou derrubar a máquina.')}</p>}
     <footer>
       <Button disabled={busy} onClick={() => answer(false)}>{t('Recusar')}</Button>
@@ -85,11 +88,23 @@ export function Requests({ events, onDecide }) {
 function outcome(event) {
   if (event.status !== 'done') return outcomes[event.status].map((value, index) => index ? t(value) : value);
   if (event.timedOut) return ['down', t('Tempo esgotado')];
+  if (event.undoneAt) return ['pending', t('Desfeito')];
   if (event.exitCode === 0) return ['up', t('Concluído')];
   return ['down', event.exitCode == null ? t('Interrompido') : t('Terminou com erro {code}', { code: event.exitCode })];
 }
 
-function Entry({ event }) {
+function Undo({ event, onUndo }) {
+  const [step, setStep] = useState('idle');
+  if (step === 'asking') {
+    return <p className="undo">{t('Voltar {path} para a versão anterior à alteração?', { path: event.arguments.caminho })}
+      <Button onClick={() => setStep('idle')}>{t('Cancelar')}</Button>
+      <Button variant="primary" onClick={async () => { setStep('busy'); await onUndo(event); setStep('idle'); }}>{t('Desfazer')}</Button></p>;
+  }
+  return <p className="undo"><Button disabled={step === 'busy'} onClick={() => setStep('asking')}>
+    {step === 'busy' ? <Spinner/> : <Undo2 size={15}/>} {t('Desfazer alteração')}</Button></p>;
+}
+
+function Entry({ event, onUndo }) {
   const [tone, label] = outcome(event);
   const text = describe(event);
   const time = new Date(event.createdAt * 1000);
@@ -99,16 +114,17 @@ function Entry({ event }) {
       <small>{event.machine}</small><small><time dateTime={time.toISOString()}>{time.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}</time></small></summary>
     <div className="event-detail"><pre tabIndex={0}>{text}</pre>
       <p><strong className={tone}>{label}</strong> · {t('Pedido por {client}', { client: clientName(event) })}{event.arguments.sudo && ` · ${t('como root')}`}</p>
-      {event.error && <p>{t(event.error)}</p>}</div>
+      {event.error && <p>{t(event.error)}</p>}
+      {event.undoable && !event.undoneAt && event.status === 'done' && <Undo event={event} onUndo={onUndo}/>}</div>
   </details></li>;
 }
 
-export function History({ events }) {
+export function History({ events, onUndo }) {
   const [machine, setMachine] = useState('');
   if (!events) return <div className="page-state" role="status"><Spinner size={22}/> {t('Abrindo o histórico…')}</div>;
   if (!events.length) {
     return <div className="page-state blank"><HistoryIcon size={26}/><h2>{t('Nada por aqui ainda')}</h2>
-      <p>{t('Cada comando e envio de arquivos pedido por um assistente aparece aqui.')}</p></div>;
+      <p>{t('Cada comando, arquivo alterado e envio pedido por um assistente aparece aqui.')}</p></div>;
   }
   const names = new Map(events.map(event => [event.machineId, event.machine]));
   const chosen = names.has(machine) ? machine : '';
@@ -123,6 +139,6 @@ export function History({ events }) {
       <select value={chosen} onChange={event => setMachine(event.target.value)}>
         <option value="">{t('Todas')}</option>{[...names].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>}
     {[...days].map(([day, entries]) => <section className="day" key={day}><h2>{day}</h2>
-      <ul>{entries.map(event => <Entry key={event.id} event={event}/>)}</ul></section>)}
+      <ul>{entries.map(event => <Entry key={event.id} event={event} onUndo={onUndo}/>)}</ul></section>)}
   </>;
 }

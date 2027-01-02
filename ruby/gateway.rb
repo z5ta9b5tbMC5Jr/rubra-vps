@@ -9,7 +9,7 @@ class Gateway
   # Some MCP clients give up after 60 seconds, so no call waits or runs past this by default.
   CALL_BUDGET = 55
   WAIT = 45
-  DEFAULT_TIMEOUT = { 'executar_comando' => 50, 'enviar_arquivos' => 300 }.freeze
+  DEFAULT_TIMEOUT = { 'executar_comando' => 50, 'enviar_arquivos' => 300, 'editar_arquivo' => 50 }.freeze
 
   attr_accessor :client
 
@@ -84,11 +84,17 @@ class Gateway
 
   def perform(id, target, tool, arguments)
     limit = arguments['tempo_limite'] || DEFAULT_TIMEOUT.fetch(tool)
-    result = if tool == 'executar_comando'
-               Remote.execute(target, arguments['comando'], sudo: arguments['sudo'] == true, timeout: limit)
-             else
-               Remote.upload(target, arguments['origem'], arguments['destino'], exclude: arguments['ignorar'] || IGNORED, timeout: limit)
-             end
+    case tool
+    when 'executar_comando'
+      result = Remote.execute(target, arguments['comando'], sudo: arguments['sudo'] == true, timeout: limit)
+    when 'editar_arquivo'
+      # The previous version stays on this computer, encrypted, for the undo button in the history.
+      @history.keep_backup(id, Files.new(target).edit(arguments['caminho'], arguments['conteudo']))
+      @history.close(id, 'done', target, exitCode: 0, undoable: true)
+      return { 'salvo' => true, 'caminho' => arguments['caminho'], 'copia_anterior' => 'guardada no Rubra; o usuário pode desfazer' }
+    else
+      result = Remote.upload(target, arguments['origem'], arguments['destino'], exclude: arguments['ignorar'] || IGNORED, timeout: limit)
+    end
     @history.close(id, 'done', target, exitCode: result['exit_code'], timedOut: result['timed_out'] == true)
     result
   rescue StandardError => error

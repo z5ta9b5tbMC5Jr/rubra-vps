@@ -6,7 +6,7 @@ Para relatar uma vulnerabilidade, siga o [SECURITY.md](../../SECURITY.md).
 
 ## O que fica salvo
 
-Nome, endereço, porta, usuário, senha, chave privada, identidade do servidor e permissão ficam cifrados em `profiles.sqlite3`, na pasta de dados do aplicativo.
+Nome, endereço, porta, usuário, senha, chave privada, identidade do servidor e permissão ficam cifrados em `profiles.sqlite3`, na pasta de dados do aplicativo. O histórico e as cópias dos arquivos alterados pela IA, usadas por **Desfazer alteração**, ficam no mesmo banco e também cifrados. Uma cópia é apagada quando o registro dela sai do histórico.
 
 - **Windows:** usa o DPAPI. O banco só abre na mesma conta do Windows que o criou.
 - **macOS e Linux, pelo código-fonte:** usa AES-256-GCM. A chave fica em `master.key`, na mesma pasta e legível só pelo dono. Quem copiar a pasta inteira consegue abrir os dados.

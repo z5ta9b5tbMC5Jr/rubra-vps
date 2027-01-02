@@ -9,6 +9,7 @@ The `rubra-vps` server uses standard input and output. The assistant starts it w
 | `listar_vps` (list) | Read | No |
 | `consultar_vps` (query) | Read | No |
 | `executar_comando` (run command) | Approve | Yes |
+| `editar_arquivo` (edit file) | Approve | Yes |
 | `enviar_arquivos` (upload files) | Approve | Yes |
 | `continuar_pedido` (continue request) | Approve | Yes |
 
@@ -41,6 +42,19 @@ Returns `exit_code`, `stdout` and `stderr`.
 - When the time limit is reached, the response contains `timed_out`, and the command **may keep running** on the VPS. Use `nohup` or `systemd` for long tasks.
 - With `sudo`, Rubra uses the saved password. Without one, it works only if the user has passwordless `sudo`.
 
+## `editar_arquivo`
+
+| Parameter | Type | Description |
+|---|---|---|
+| `id` | string | Machine ID |
+| `caminho` | string | Absolute path of the file on the VPS |
+| `conteudo` | string | Full content of the file |
+
+- Creates the file or replaces its whole content, as root when possible. An existing file keeps its owner and permissions.
+- Before writing, Rubra keeps the previous version. The user can undo it from the history.
+- Only accepts text files up to 1 MB, including what is already at the path.
+- With the **Approve** permission, the user sees the path and the content before approving.
+
 ## `enviar_arquivos`
 
 | Parameter | Type | Description |
@@ -63,7 +77,7 @@ Returns `exit_code`, `stdout` and `stderr`.
 |---|---|---|
 | `pedido` | string | Value of the `pedido` field from an earlier response |
 
-Only needed for machines with the **Approve** permission (`ask`). There, `executar_comando` and `enviar_arquivos` wait up to 45 seconds for the user's answer. If the user approves quickly, the result comes back in the same call. Otherwise, the response has `pedido`, `orientacao` (guidance) and a `status`:
+Only needed for machines with the **Approve** permission (`ask`). There, `executar_comando`, `editar_arquivo` and `enviar_arquivos` wait up to 45 seconds for the user's answer. If the user approves quickly, the result comes back in the same call. Otherwise, the response has `pedido`, `orientacao` (guidance) and a `status`:
 
 - `aguardando_aprovacao`: the user has not answered yet. Call `continuar_pedido` to keep waiting.
 - `aprovado`: approved. Call `continuar_pedido` to run it.

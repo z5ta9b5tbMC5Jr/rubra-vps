@@ -24,10 +24,10 @@ Rubra VPS is a desktop app for people who code with AI and need the assistant to
 - **Automatic SSH:** Rubra signs in once with the password, installs a dedicated key on the VPS and tests the access.
 - **Per-machine permission:** no access, read only, with your approval or full access, changeable at any time.
 - **Command approval:** see what the AI wants to run, and approve or deny it first.
-- **History:** check later what each assistant did on each machine.
+- **History with undo:** check what each assistant did and put back a configuration file the AI changed with one click.
 - **Protected credentials:** data is encrypted on your computer, and the MCP tools never return the password or the key.
 - **Live metrics:** CPU, memory, disk and uptime for each VPS.
-- **Machine page:** containers, services, sites and ports, with live logs and a restart button.
+- **Machine page:** containers, services, PM2 apps, sites and ports, with live logs and a restart button.
 - **Built-in terminal:** open an SSH session with one click, without typing the password.
 - **Files:** browse, edit, upload and download files on the VPS without another program.
 - **Alerts:** a Windows notification when the disk fills up, memory runs out, a machine goes down or a container or service stops.

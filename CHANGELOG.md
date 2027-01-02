@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.0]
+
+### Português
+
+- **Desfazer alterações da IA:** nova ferramenta `editar_arquivo` para os assistentes mudarem arquivos de texto. O Rubra guarda a versão anterior, cifrada, e o histórico ganha o botão **Desfazer alteração**. Ele só desfaz se o arquivo não mudou de novo depois.
+- **Apps do PM2:** nova aba na página da máquina com cada app do PM2, de qualquer usuário, com estado, memória, reinícios, logs em tempo real e botão de reiniciar.
+
+### English
+
+- **Undo AI changes:** a new `editar_arquivo` tool lets assistants change text files. Rubra keeps the previous version, encrypted, and the history gets an **Undo change** button. It only undoes if the file has not changed again since.
+- **PM2 apps:** a new tab on the machine page with each PM2 app, for any user, with state, memory, restarts, live logs and a restart button.
+
 ## [0.9.1]
 
 ### Português

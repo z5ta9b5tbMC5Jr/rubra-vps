@@ -58,7 +58,29 @@ class History
         position INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE NOT NULL, status TEXT NOT NULL, data BLOB NOT NULL
       )
     SQL
+    # What an assistant's file edit replaced, so the user can undo it. Kept only while the event is.
+    @database.execute('CREATE TABLE IF NOT EXISTS backups (id TEXT PRIMARY KEY, data BLOB NOT NULL)')
     @decrypted = {}
+  end
+
+  def keep_backup(id, backup)
+    @database.execute('INSERT OR REPLACE INTO backups (id, data) VALUES (?, ?)', [id, seal(backup)])
+    @database.execute('DELETE FROM backups WHERE id NOT IN (SELECT id FROM events)')
+  end
+
+  def backup(id)
+    data = @database.get_first_value('SELECT data FROM backups WHERE id=?', [id])
+    data && JSON.parse(Vault.decrypt(data, @directory))
+  end
+
+  def drop_backup(id)
+    @database.execute('DELETE FROM backups WHERE id=?', [id])
+  end
+
+  # Adds details to a finished event.
+  def annotate(id, **details)
+    record = find(id) or return
+    @database.execute('UPDATE events SET data=? WHERE id=?', [seal(record.except('id', 'status').merge(details.transform_keys(&:to_s))), id])
   end
 
   # A pending request keeps its exact text, because that is what the user approves and what later runs.
@@ -119,6 +141,7 @@ class History
 
   def clear
     @database.execute("DELETE FROM events WHERE status NOT IN ('pending', 'approved', 'running')")
+    @database.execute('DELETE FROM backups WHERE id NOT IN (SELECT id FROM events)')
     true
   end
 
